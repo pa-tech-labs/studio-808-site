@@ -73,6 +73,17 @@ test('the button shows for a person, lost property and problems, not for an ordi
   for (const t of ['How much is Studio 3?', 'Do you have CDJs?', '', null]) assert.equal(needsContactButton(t), false, String(t))
 })
 
+test('triggers match whole words, so equipment answers do not show the button', () => {
+  for (const t of ['Please bring your own headphones', 'Shure SM58 microphone and a Neumann U87 microphone',
+    'Studio 2 has 2x Beyerdynamic DT 770 headphones', 'Humane prices', 'Lostprophets tribute night', 'unbroken record']) {
+    assert.equal(needsContactButton(t), false, t)
+  }
+  for (const t of ['can I phone you', 'I left my headphones', 'Is there a phone number?', 'I lost my keys', 'Lost property',
+    'The mixer is broken', 'Can I talk to a human?', 'I forgot my cable', 'I’ve forgotten my USB', 'you can’t help me']) {
+    assert.ok(needsContactButton(t), t)
+  }
+})
+
 test('the message is prefilled with only the visitor\'s own chat messages', () => {
   const msgs = [
     { role: 'user', content: 'Hi' },
