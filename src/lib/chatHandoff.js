@@ -5,20 +5,30 @@
 // Contact page (CONTACT_FORM_ID in ./cueForm.js), through the same spam guard.
 // No second form, no second endpoint.
 
-/** Phrases (in the assistant's reply or the visitor's own message) that show the button. */
+/**
+ * Phrases (in the assistant's reply or the visitor's own message) that show
+ * the button. Matched as whole words, so 'phone' does not fire on
+ * "headphones" or "microphone", nor 'lost' on "Lostprophets".
+ */
 export const CONTACT_TRIGGERS = [
   // A person, or something the assistant cannot do.
   'speak to someone', 'talk to someone', 'human', 'real person',
   'contact you', 'email you', 'phone', 'call you', "can't help",
   'cannot help', 'more information', 'get in touch', 'message the team',
   // Lost property and problems.
-  'left my', 'left behind', 'lost', 'forgot', 'complaint', 'complain',
-  'refund', 'problem with', 'issue with', 'not working', 'broken',
+  'left my', 'left behind', 'lost', 'forgot', 'forgotten', 'complaint',
+  'complain', 'complained', 'complaining', 'refund', 'problem with',
+  'issue with', 'not working', 'broken',
 ]
 
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// A trigger bounded by a non-letter/digit (or the ends), not inside a longer word.
+const TRIGGER_RE = new RegExp(`(?<![a-z0-9])(?:${CONTACT_TRIGGERS.map(escapeRe).join('|')})(?![a-z0-9])`)
+
 export function needsContactButton(text) {
-  const lower = String(text ?? '').toLowerCase()
-  return CONTACT_TRIGGERS.some(t => lower.includes(t))
+  // Curly apostrophes (phones type them) read as straight ones: "can’t help".
+  const lower = String(text ?? '').toLowerCase().replace(/\u2019/g, "'")
+  return TRIGGER_RE.test(lower)
 }
 
 /** Cue's limit on the message field (access-hub server/forms/validateSubmission.js). */

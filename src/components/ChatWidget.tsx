@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTurnstile } from '../hooks/useTurnstile'
+import { formatReply } from '../lib/chatFormat.js'
 import { buildHandoffFields, fillWaitMs, HANDOFF_SENT, needsContactButton, prefillMessage } from '../lib/chatHandoff.js'
 import { buildSubmission, CONTACT_FORM_ID, fetchFormGuard, readSubmitResult, RETRY_MESSAGES, submitUrl, type FormGuard } from '../lib/cueForm.js'
 import { ACCENT, BG, BORDER, F_BODY, MUTED, SURF, TEXT } from '../styles'
@@ -346,9 +347,34 @@ function AssistantBubble({ text }: { text: string }) {
         wordBreak: 'break-word',
         border: `1px solid ${BORDER}`,
       }}>
-        {text}
+        <ReplyText text={text} />
       </div>
     </div>
+  )
+}
+
+/**
+ * An assistant reply with **bold**, links and line breaks (src/lib/chatFormat.js).
+ * Every piece of the model's text is a React text node, never HTML.
+ */
+function ReplyText({ text }: { text: string }) {
+  return (
+    <>
+      {formatReply(text).map((seg, i) => {
+        const inner = seg.bold ? <strong style={{ fontWeight: 600, color: 'inherit' }}>{seg.text}</strong> : seg.text
+        if (!seg.href) return <span key={i}>{inner}</span>
+        return (
+          <a
+            key={i}
+            href={seg.href}
+            {...(seg.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            style={{ color: ACCENT, textDecoration: 'underline', textUnderlineOffset: '2px', textDecorationThickness: '1px' }}
+          >
+            {inner}
+          </a>
+        )
+      })}
+    </>
   )
 }
 
