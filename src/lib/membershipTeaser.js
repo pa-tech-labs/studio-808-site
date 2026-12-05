@@ -94,7 +94,6 @@ export function teaserModel({ track, content, plans, founding, minBookingHours =
     isFounding: showFounding,
     livePrices: source === 'cue',
     bestValueLabel: copy.bestValueLabel || membershipPageContent[t].bestValueLabel,
-    compareLabel: copy.compareLabel || membershipPageContent[t].compareLabel,
     creditBackLine: copy.creditBackLine || membershipPageContent[t].creditBackLine || '',
     terms: copy.standardTerms || '',
     foundingTerms: copy.foundingTerms || '',

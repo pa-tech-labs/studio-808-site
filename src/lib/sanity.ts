@@ -48,6 +48,10 @@ export interface SanityStudio {
   equipment: string[]
   services?: SanityService[]
   note?: string | null
+  /** What the room is for, beside its price card; config/roomPositioning.js when empty. */
+  positioning?: string | null
+  /** The same in one line, for the home page card. */
+  positioningShort?: string | null
   pageHref: string
   /** Cue booking-link slug (studio-1 .. studio-4); null until set in Studio. */
   cueRoomSlug?: string | null
@@ -119,7 +123,7 @@ export async function getStudios(): Promise<SanityStudio[]> {
     `*[_type == "studio"] | order(sortOrder asc) {
       _id, name, studioNumber, tagline, shortDescription, description,
       hourlyRate, minimumHours, capacity, tags, equipment, services,
-      note, pageHref, cueRoomSlug, heroImage, galleryImages, sortOrder
+      note, positioning, positioningShort, pageHref, cueRoomSlug, heroImage, galleryImages, sortOrder
     }`,
   )
 }

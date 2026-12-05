@@ -8,15 +8,16 @@
 // unreachable. Plan names, prices and perks come from Cue's public tiers
 // endpoint, falling back to the tiers stored on the singleton
 // (lib/membershipPlans.js). The same endpoint returns the producer room's
-// public rate and hours, which drive "What members save" and the
-// members-only hours strip; both stay hidden when Cue leaves them out.
+// hours, which drive the members-only hours strip; it stays hidden when Cue
+// leaves them out. No savings against a public rate: Studio 4 is booked with
+// its engineer and the producer discount never covers the engineer.
 //
 // Motion: one hero sequence on load, a once-only scroll reveal on sections
-// and cards, count-ups on the savings figures. All of it is CSS plus the
+// and cards. All of it is CSS plus the
 // IntersectionObserver in hooks/useInView.ts, and none of it runs under
 // prefers-reduced-motion.
 
-import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import Headline from '../components/Headline'
@@ -24,15 +25,14 @@ import { DjPlanCard, FoundingLine, PlanCard, PlanFootnote, TermToggle } from '..
 import { useFoundingStatus, type FoundingStatus } from '../hooks/useFoundingStatus'
 import { ACCENT, BG, BORDER, BORDER_SM, F_BODY, F_HEAD, MUTED, MUTED_LT, SURF, TEXT, sectionLabel } from '../styles'
 import Reveal from '../components/Reveal'
-import { prefersReducedMotion, useCountUp, useInView } from '../hooks/useInView'
 import { useMembershipData, type MembershipPlans } from '../hooks/useMembershipData'
 import { sanityImageUrl, type SanityImage } from '../lib/sanity'
 import { membershipPageContent, type MembershipImage, type TrackCopy } from '../lib/membershipPageContent.js'
 import { fillMinHours } from '../lib/roomPricing.js'
 import {
-  clock, creditBackLine, djCardModel, fillTerms, formatPounds, foundingPriceFor, heroPlanKey, isPrepaid, joinUrl, memberHoursWeek, pickTerm, planSlug,
-  planTerms, planValue, plansForTrack, priceFromLabel, producerRoom, producerSavings, trackShowsFounding,
-  type MembershipPlan, type MembershipRoom, type SavingsRow, type Span, type Track,
+  clock, creditBackLine, djCardModel, fillTerms, foundingPriceFor, heroPlanKey, isPrepaid, joinUrl, memberHoursWeek, pickTerm, planSlug,
+  planTerms, planValue, plansForTrack, priceFromLabel, producerRoom, trackShowsFounding,
+  type MembershipPlan, type MembershipRoom, type Span, type Track,
 } from '../lib/membershipPlans.js'
 
 const FALLBACK_IMAGES = {
@@ -71,7 +71,7 @@ export default function Membership() {
   const selectTrack = (t: Track) => setParam('type', t)
   const selectTerm = (m: number) => setParam('term', String(m))
 
-  // A #plan-... or #savings link lands once the plans have loaded, on arrival
+  // A #plan-... link lands once the plans have loaded, on arrival
   // or when the hash changes in place. A plan card on the other term switches
   // the toggle to it first.
   const landed = useRef('')
@@ -332,9 +332,6 @@ function PlanList({ track, term, onTerm, plans, copy, founding }: {
   // nothing founding, and each card links to Cue's current prices.
   const live = plans.source === 'cue'
   const f: FoundingStatus | null = live ? founding : null
-  // The room rate behind "Save £X/mo vs public": the same Cue data as "What
-  // members save", so the two always agree, and absent whenever that block is.
-  const rate = live ? producerRoom(plans.plans, plans.rooms)?.rate ?? null : null
   const heroKey = heroPlanKey(plans.plans, track, f)
   const terms = planTerms(plans.plans, track)
   const remaining = track === 'dj' ? founding.dj : founding.producer
@@ -343,26 +340,18 @@ function PlanList({ track, term, onTerm, plans, copy, founding }: {
   // standard price. Either way only while a plan's offer is open in Cue.
   const isFounding = live && trackShowsFounding(plans.plans, track, f)
 
-  const compareClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById('savings')
-    if (!target) return
-    e.preventDefault()
-    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
-    history.replaceState(history.state, '', '#savings')
-  }
   const card = (p: MembershipPlan) => {
-    const value = planValue(p, rate)
+    const value = planValue(p)
     return (
       <PlanCard
         plan={p}
         price={live ? foundingPriceFor(p, f) ?? p.monthlyPrice : null}
-        value={live ? value : { perHour: null, saving: null, credit: null }}
+        value={live ? value : { perHour: null, credit: null }}
         creditLine={live ? creditBackLine(copy.creditBackLine, value.credit) : ''}
         hero={p.key === heroKey}
         heroLabel={copy.bestValueLabel || 'Best value'}
         joinHref={joinUrl(p.track)}
         joinLabel={copy.joinLabel || 'Join Now'}
-        compare={live && value.saving != null ? { href: '#savings', label: copy.compareLabel || 'Compare plans', onClick: compareClick } : null}
       />
     )
   }
@@ -442,97 +431,11 @@ function ProducerBlocks({ plans }: { plans: Plans }) {
   const producerTierIds = plansForTrack(plans.plans, 'producer').map(p => p.key)
   return (
     <>
-      <SavingsBlock plans={plans.plans} room={room} />
       <MemberHoursBlock room={room} producerTierIds={producerTierIds} />
     </>
   )
 }
 
-const money = (n: number) => formatPounds(Math.round(n * 100) / 100)
-/** A counting figure in the shape of its final value: whole pounds stay whole, pence keep two places. */
-const countMoney = (value: number, final: number) => formatPounds(Number.isInteger(final) ? Math.round(value) : Math.round(value * 100) / 100).replace(/^£(\d+)\.(\d)$/, '£$1.$20')
-const termLabel = (r: SavingsRow) => `${r.hoursPerMonth} hours a month${r.commitmentMonths > 0 ? `, ${r.commitmentMonths}-month plan` : ''}`
-
-function SavingsBlock({ plans, room }: { plans: MembershipPlan[]; room: MembershipRoom }) {
-  const { rate, rows, featuredKey } = producerSavings(plans, room.rate)
-  if (!rate || rows.length === 0) return null
-  const featured = rows.find(r => r.key === featuredKey) ?? rows[0]
-  const rest = rows.filter(r => r !== featured)
-  return (
-    <section id="savings" className="mp-section" aria-labelledby="mp-save-h" style={{ borderBottom: `1px solid ${BORDER}` }}>
-      <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-        <Reveal style={{ marginBottom: '32px', maxWidth: '640px' }}>
-          <h2 id="mp-save-h" className="mh" style={{ fontSize: 'clamp(28px, 5vw, 44px)', color: TEXT, margin: '0 0 10px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-            What members save
-          </h2>
-          <p className="mp-subline">Every plan, priced against what the same hours cost the public in {room.name || 'the studio'}.</p>
-        </Reveal>
-        <Reveal>
-          <SavingsCard row={featured} rate={rate} featured />
-        </Reveal>
-        {rest.length > 0 && (
-          <div className="mp-grid3" style={{ marginTop: '16px' }}>
-            {rest.map((r, i) => <Reveal key={r.key} index={i}><SavingsCard row={r} rate={rate} /></Reveal>)}
-          </div>
-        )}
-        <Reveal as="p" className="mp-footnote">
-          Savings based on {room.name || 'the studio'}'s peak public rate of {money(rate)}/hr.
-        </Reveal>
-      </div>
-    </section>
-  )
-}
-
-function SavingsCard({ row, rate, featured = false }: { row: SavingsRow; rate: number; featured?: boolean }) {
-  const { ref, inView } = useInView<HTMLDivElement>()
-  const month = useCountUp(row.savingPerMonth, inView)
-  const hour = useCountUp(row.savingPerHour, inView)
-  const pct = useCountUp(row.percent, inView)
-  const memberShare = Math.max(0.02, Math.min(1, row.memberPrice / row.publicCost))
-  return (
-    <div ref={ref} className={`mp-card mp-save${featured ? ' mp-save-hero' : ''}${inView ? ' mp-save-in' : ''}`}>
-      <div className="mp-save-head">
-        {featured && <span className="mp-pick">Our pick</span>}
-        <h3 style={{ fontFamily: F_BODY, fontSize: featured ? '17px' : '15px', fontWeight: 700, color: TEXT, margin: 0, lineHeight: 1.35 }}>{termLabel(row)}</h3>
-        <p className="mp-save-big">
-          <span aria-hidden="true">{countMoney(month, row.savingPerMonth)}</span>
-          <span className="mp-sr">{money(row.savingPerMonth)}</span>
-          <span className="mp-save-unit"> saved a month</span>
-        </p>
-      </div>
-
-      <div className="mp-save-body">
-        <dl className="mp-bars">
-          <div>
-            <dt>{row.hoursPerMonth} hours at the public rate</dt>
-            <dd>{money(row.publicCost)}</dd>
-            <span className="mp-bar" aria-hidden="true"><span className="mp-bar-fill mp-bar-public" /></span>
-          </div>
-          <div>
-            <dt>Member price</dt>
-            <dd>{money(row.memberPrice)}</dd>
-            <span className="mp-bar" aria-hidden="true"><span className="mp-bar-fill mp-bar-member" style={{ '--w': memberShare } as CSSProperties} /></span>
-          </div>
-        </dl>
-        <dl className="mp-stats">
-          <div>
-            <dt>Your rate</dt>
-            <dd>{money(row.perHour)}/hr</dd>
-          </div>
-          <div>
-            <dt>Saved per hour</dt>
-            <dd><span aria-hidden="true">{countMoney(hour, row.savingPerHour)}</span><span className="mp-sr">{money(row.savingPerHour)}</span></dd>
-          </div>
-          <div>
-            <dt>Saving</dt>
-            <dd><span aria-hidden="true">{Math.round(pct)}%</span><span className="mp-sr">{row.percent}%</span></dd>
-          </div>
-        </dl>
-      </div>
-      <span className="mp-sr">Public rate {money(rate)} an hour.</span>
-    </div>
-  )
-}
 
 function MemberHoursBlock({ room, producerTierIds }: { room: MembershipRoom; producerTierIds: string[] }) {
   const week = memberHoursWeek(room, producerTierIds)
@@ -635,7 +538,7 @@ const CSS = `
   @keyframes mp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
   .mp-section { padding: 56px 16px; }
-  #savings, #plans, .pc-card { scroll-margin-top: 136px; }
+  #plans, .pc-card { scroll-margin-top: 136px; }
   .mp-cta { padding: 72px 16px 88px; }
   .mp-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 480px; margin: 32px auto 0; }
   .mp-choice { cursor: pointer; font-family: ${F_BODY}; color: ${TEXT}; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid; border-radius: 12px; padding: 18px 12px; backdrop-filter: blur(6px); transition: border-color 200ms ease, background-color 200ms ease; }
@@ -645,7 +548,6 @@ const CSS = `
   .mp-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .mp-selector button:focus-visible, main a:focus-visible { outline: 2px solid ${TEXT}; outline-offset: 3px; }
   .mp-subline { font-family: ${F_HEAD}; font-style: italic; font-size: clamp(18px, 2.4vw, 22px); line-height: 1.45; color: ${MUTED_LT}; margin: 0; max-width: 60ch; }
-  .mp-footnote { font-family: ${F_BODY}; font-size: 13px; color: ${MUTED}; margin: 20px 0 0; line-height: 1.6; }
 
   /* Reveal: fade and rise once, siblings 70ms apart */
   .mp-grid2 > .rv, .mp-grid3 > .rv { display: flex; flex-direction: column; }
@@ -665,25 +567,6 @@ const CSS = `
   .mp-btn:focus-visible::before { transform: scaleX(1); }
 
   /* What members save */
-  .mp-save { padding: 24px; display: grid; gap: 20px; }
-  .mp-save-head { display: flex; flex-direction: column; }
-  .mp-save-big { margin: 10px 0 0; font-family: ${F_BODY}; font-weight: 700; font-size: 40px; line-height: 1; letter-spacing: -0.02em; color: ${TEXT}; font-variant-numeric: tabular-nums; }
-  .mp-save-hero .mp-save-big { font-size: clamp(52px, 11vw, 88px); }
-  .mp-save-unit { font-family: ${F_HEAD}; font-style: italic; font-weight: 400; font-size: 18px; letter-spacing: 0; color: ${MUTED_LT}; }
-  .mp-save-hero { border-color: rgba(232,53,90,0.45); background: linear-gradient(180deg, rgba(232,53,90,0.07), rgba(232,53,90,0) 60%), ${SURF}; }
-  .mp-bars { margin: 0; display: grid; gap: 14px; }
-  .mp-bars > div { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-family: ${F_BODY}; font-size: 13px; }
-  .mp-bars dt { color: ${MUTED_LT}; }
-  .mp-bars dd { margin: 0; color: ${TEXT}; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .mp-bar { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: rgba(240,237,232,0.06); overflow: hidden; }
-  .mp-bar-fill { display: block; height: 100%; border-radius: 999px; transform-origin: left center; transform: scaleX(0); transition: transform 900ms ${EASE_OUT}; }
-  .mp-bar-public { background: rgba(240,237,232,0.32); }
-  .mp-bar-member { background: ${ACCENT}; transition-delay: 150ms; }
-  .mp-save-in .mp-bar-public { transform: scaleX(1); }
-  .mp-save-in .mp-bar-member { transform: scaleX(var(--w)); }
-  .mp-stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid ${BORDER}; padding-top: 16px; }
-  .mp-stats dt { font-family: ${F_BODY}; font-size: 12px; color: ${MUTED}; margin-bottom: 4px; }
-  .mp-stats dd { margin: 0; font-family: ${F_BODY}; font-size: 17px; font-weight: 700; color: ${TEXT}; font-variant-numeric: tabular-nums; }
 
   /* Members-only hours */
   .mp-week { padding: 20px 16px; }
@@ -722,14 +605,11 @@ const CSS = `
   @media (min-width: 900px) {
     .mp-grid3 { grid-template-columns: repeat(3, 1fr); }
     .mp-split { grid-template-columns: 1fr 1fr; gap: 48px; }
-    .mp-save { padding: 28px; }
-    .mp-save-hero { grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; padding: 36px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .mp-hero-bg, .mp-seq { animation: none; }
     .mp-card, .mp-btn::before, .mp-choice { transition: none; }
     .mp-card:not(.mp-card-static):hover { transform: none; }
-    .mp-bar-fill, .mp-seg { transition: none; }
   }
 `

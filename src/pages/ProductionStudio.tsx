@@ -5,7 +5,9 @@ import StudioCarousel from '../components/StudioCarousel'
 import { BG, SURF, TEXT, BORDER, F_BODY, sectionLabel } from '../styles'
 import MembershipTeaser from '../components/MembershipTeaser'
 import Reveal from '../components/Reveal'
-import { RoomPrices, SpecGrid, StickyBook, StudioHero } from '../components/StudioParts'
+import { RoomFit, RoomPrices, SpecGrid, StickyBook, StudioHero } from '../components/StudioParts'
+import RoomOnlyRequest from '../components/RoomOnlyRequest'
+import { roomPositioning, STUDIO_4_PATH } from '../config/roomPositioning.js'
 import { useRoomPricing } from '../hooks/useRoomPricing'
 import { formatPounds } from '../lib/membershipPlans.js'
 import { fromPrice, fromPriceLine, minimumText, priceRows, sharedDays } from '../lib/roomPricing.js'
@@ -57,6 +59,8 @@ interface Studio4Data {
   capacity: string
   equipment: string[]
   services: SanityService[]
+  /** What the room is for, beside the price card: Sanity's positioning, else config/roomPositioning.js. */
+  fit: string
   /** Cue booking-link slug; null books the plain page, never a guessed room. */
   cueRoomSlug: string | null
 }
@@ -67,6 +71,7 @@ const DEFAULT_DATA: Studio4Data = {
   images: STUDIO4_IMAGES,
   hourlyRate: 40,
   lede: DEFAULT_LEDE,
+  fit: roomPositioning('Studio 4').text,
   minimumHours: 2,
   capacity: '5',
   equipment: DEFAULT_EQUIPMENT,
@@ -96,6 +101,7 @@ export default function ProductionStudio() {
           images: allSanityImgs.length > 0 ? allSanityImgs : STUDIO4_IMAGES,
           hourlyRate: Number(studio4.hourlyRate) > 0 ? Number(studio4.hourlyRate) : null,
           lede: studio4.shortDescription?.trim() || DEFAULT_LEDE,
+          fit: roomPositioning(room || DEFAULT_DATA.room, studio4).text,
           minimumHours: Number(studio4.minimumHours) > 0 ? Number(studio4.minimumHours) : DEFAULT_DATA.minimumHours,
           capacity: studio4.capacity ?? DEFAULT_DATA.capacity,
           equipment: studio4.equipment?.length ? studio4.equipment : DEFAULT_EQUIPMENT,
@@ -190,14 +196,10 @@ export default function ProductionStudio() {
                 membersOnly={pricing.membersOnlyWhen ? { when: pricing.membersOnlyWhen, href: '/membership?type=producer' } : null}
               />
             )}
+            {data.fit && <RoomFit text={data.fit} selfPath={STUDIO_4_PATH} />}
             <SpecGrid items={data.equipment} level={2} />
 
-            <div className="s8-card s8-static" style={{ padding: '18px 20px', marginBottom: '32px' }}>
-              <p style={{ fontFamily: F_BODY, fontSize: '14px', color: 'rgba(240,237,232,0.78)', margin: 0, lineHeight: 1.65 }}>
-                <strong style={{ color: TEXT }}>Booking with an engineer?</strong>{' '}
-                Email <a href="mailto:info@studio-808.com" style={{ color: 'var(--s8-coral-text)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>info@studio-808.com</a> at least 24 hours before your session.
-              </p>
-            </div>
+            <RoomOnlyRequest />
 
             <a href={roomBookingUrl(data.cueRoomSlug)} className="s8-btn">
               Book {data.room}
@@ -215,7 +217,7 @@ export default function ProductionStudio() {
               Services &amp; <em>Pricing.</em>
             </h2>
           </Reveal>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
             {services.map((svc, i) => (
               <Reveal key={svc.name} index={i} style={{ display: 'flex' }}>
                 <div className="s8-card" style={{ background: BG, padding: '28px', flex: 1 }}>

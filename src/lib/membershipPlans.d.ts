@@ -50,19 +50,6 @@ export interface MembershipRoom {
 /** One public price band: a day, a window and its £/hr. */
 export interface PriceBand { day: number; start: string; end: string; label: string; price: number }
 
-export interface SavingsRow {
-  key: string
-  name: string
-  hoursPerMonth: number
-  commitmentMonths: number
-  publicCost: number
-  memberPrice: number
-  perHour: number
-  savingPerHour: number
-  savingPerMonth: number
-  percent: number
-}
-
 /** Minutes from midnight, [start, end). */
 export type Span = [number, number]
 
@@ -145,7 +132,6 @@ export declare function parseFoundingStatus(body: unknown): FoundingInfo
 export declare function foundingPriceFor(plan: MembershipPlan | null | undefined, founding: Partial<FoundingInfo> | null | undefined): number | null
 export declare function fillTerms(template: string | null | undefined, plan: Pick<MembershipPlan, 'commitmentMonths'> | null | undefined): string
 export declare function producerRoom(plans: MembershipPlan[] | null | undefined, rooms: MembershipRoom[] | null | undefined): MembershipRoom | null
-export declare function producerSavings(plans: MembershipPlan[] | null | undefined, rate: number | null | undefined): { rate: number | null; rows: SavingsRow[]; featuredKey: string | null }
 export declare const WEEK: readonly { day: number; short: string; long: string }[]
 export declare function clock(minutes: number): string
 export declare function memberHoursWeek(room: MembershipRoom | null | undefined, producerTierIds?: string[]): {
@@ -160,10 +146,7 @@ export declare function planSlug(plan: MembershipPlan | null | undefined): strin
 export declare function planTerms(plans: MembershipPlan[] | null | undefined, track: Track): number[]
 export declare function pickTerm(plans: MembershipPlan[] | null | undefined, track: Track, requested: string | number | null | undefined): number
 export declare function heroPlanKey(plans: MembershipPlan[] | null | undefined, track: Track, founding?: Partial<FoundingInfo> | null): string | null
-export declare function planValue(
-  plan: MembershipPlan | null | undefined,
-  rate: number | null | undefined,
-): { perHour: number | null; saving: number | null; credit: number | null }
+export declare function planValue(plan: MembershipPlan | null | undefined): { perHour: number | null; credit: number | null }
 export declare const DEFAULT_CREDIT_BACK_LINE: string
 export declare function creditBackLine(template: string | null | undefined, credit: number | null | undefined): string
 export declare function foundingSummary(

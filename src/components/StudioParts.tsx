@@ -3,11 +3,12 @@
 // bar on phones. Styles in StudioParts.css; motion reuses index.css
 // (.s8-zoom, .s8-seq, .rv via Reveal) and is off under reduced motion.
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Reveal from './Reveal'
 import { formatPounds } from '../lib/membershipPlans.js'
 import { windowText, type PriceRow } from '../lib/roomPricing.js'
+import { linkStudio4 } from '../config/roomPositioning.js'
 import './StudioParts.css'
 
 /**
@@ -185,5 +186,22 @@ export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * What the room is for, beside its price card (config/roomPositioning.js).
+ * "book Studio 4" in the text links to the Studio 4 page, except on that
+ * page itself (selfPath).
+ */
+export function RoomFit({ text, selfPath = null }: { text: string; selfPath?: string | null }) {
+  const parts = linkStudio4(text, selfPath)
+  if (parts.length === 0) return null
+  return (
+    <p className="rf-note">
+      {parts.map((p, i) => (p.href
+        ? <Link key={i} to={p.href}>{p.text}</Link>
+        : <Fragment key={i}>{p.text}</Fragment>))}
+    </p>
   )
 }

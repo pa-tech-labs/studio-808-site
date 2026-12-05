@@ -110,7 +110,37 @@
 .dj-cols { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: start; }
 .dj-detail { margin-top: 48px; padding-top: 40px; border-top: 1px solid rgba(240,237,232,0.08); }
 .dj-cols .rp-card { margin-bottom: 0; }
+.dj-cols .rf-note { margin: 16px 0 0; }
 @media (min-width: 900px) {
   .rh { margin-bottom: 48px; }
   .dj-cols { grid-template-columns: 1fr 1fr; gap: 56px; }
 }
+
+/* What the room is for: a quiet block under the price card. */
+.rf-note { margin: 0 0 32px; padding: 16px 18px; border: 1px solid rgba(240,237,232,0.12); border-radius: 12px; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.6; color: rgba(240,237,232,0.82); text-wrap: pretty; }
+.rf-note a { color: var(--s8-coral-text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.rf-note a:focus-visible { outline: 2px solid #f0ede8; outline-offset: 3px; border-radius: 2px; }
+
+/* Studio 4 room-only request (components/RoomOnlyRequest.tsx). */
+.ro-card { padding: 18px 20px; margin: 0 0 32px; font-family: 'DM Sans', system-ui, sans-serif; }
+.ro-lead { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(240,237,232,0.82); }
+.ro-lead strong { color: #f0ede8; }
+.ro-open { margin-top: 14px; background: transparent; color: #f0ede8; border: 1px solid rgba(240,237,232,0.3); border-radius: 999px; padding: 11px 22px; font: 600 14px/1 'DM Sans', system-ui, sans-serif; cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease; }
+.ro-open:hover { border-color: rgba(240,237,232,0.6); background: rgba(240,237,232,0.04); }
+.ro-open:focus-visible, .ro-link:focus-visible { outline: 2px solid #f0ede8; outline-offset: 3px; }
+.ro-form { position: relative; display: grid; gap: 16px; margin-top: 18px; padding-top: 18px; border-top: 1px solid rgba(240,237,232,0.08); }
+.ro-field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #f0ede8; }
+.ro-field label span { font-weight: 400; color: rgba(240,237,232,0.65); }
+.ro-field input, .ro-field textarea { width: 100%; box-sizing: border-box; min-width: 0; background: #0d0d0d; border: 1px solid rgba(240,237,232,0.16); border-radius: 10px; padding: 12px 14px; font: 16px/1.4 'DM Sans', system-ui, sans-serif; color: #f0ede8; }
+.ro-field textarea { resize: vertical; min-height: 104px; }
+.ro-field input::placeholder, .ro-field textarea::placeholder { color: rgba(240,237,232,0.45); }
+.ro-field input:focus-visible, .ro-field textarea:focus-visible { outline: 2px solid #f0ede8; outline-offset: 1px; border-color: transparent; }
+.ro-honeypot { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+.ro-turnstile { min-height: 65px; }
+.ro-error { margin: 0; font-size: 14px; line-height: 1.5; color: #ff6b81; }
+.ro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.ro-actions .s8-btn[disabled] { opacity: 0.6; cursor: default; }
+.ro-link { background: none; border: 0; padding: 8px 0; font: 600 14px/1 'DM Sans', system-ui, sans-serif; color: rgba(240,237,232,0.78); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ro-sent { margin-top: 14px; }
+.ro-sent p { margin: 0 0 8px; font-size: 15px; line-height: 1.6; color: rgba(240,237,232,0.82); }
+.ro-sent strong { color: #f0ede8; }

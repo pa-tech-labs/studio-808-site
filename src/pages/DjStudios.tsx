@@ -5,7 +5,8 @@ import StudioCarousel from '../components/StudioCarousel'
 import { BG, SURF, TEXT, MUTED, BORDER, F_BODY, sectionLabel } from '../styles'
 import MembershipTeaser from '../components/MembershipTeaser'
 import Reveal from '../components/Reveal'
-import { RoomPrices, SpecGrid, StickyBook, type StickyRoom } from '../components/StudioParts'
+import { RoomFit, RoomPrices, SpecGrid, StickyBook, type StickyRoom } from '../components/StudioParts'
+import { roomPositioning } from '../config/roomPositioning.js'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { roomPricingFor } from '../hooks/useRoomPricing'
 import { formatPounds } from '../lib/membershipPlans.js'
@@ -31,6 +32,8 @@ interface StudioData {
   desc: string
   equipment: string[]
   note: string | null
+  /** Sanity's positioning, what the room is for; config/roomPositioning.js without one. */
+  fit?: string
   /** Cue booking-link slug; null books the plain page, never a guessed room. */
   cueRoomSlug: string | null
 }
@@ -137,6 +140,7 @@ function mapSanityStudio(s: SanityStudio): StudioData {
     desc: s.description,
     equipment: s.equipment ?? [],
     note: s.note ?? null,
+    fit: roomPositioning(room, s).text,
     cueRoomSlug: s.cueRoomSlug ?? null,
   }
 }
@@ -170,6 +174,7 @@ export default function DjStudios() {
     const from = fromPrice(pricing.bands) ?? s.hourlyRate
     return {
       ...s,
+      fit: s.fit || roomPositioning(s.room).text,
       rows,
       from,
       minHours,
@@ -274,6 +279,7 @@ export default function DjStudios() {
                 ) : (
                   <p className="rh-meta" style={{ margin: 0 }}>{s.price}</p>
                 )}
+                {s.fit && <RoomFit text={s.fit} />}
               </div>
             </div>
 

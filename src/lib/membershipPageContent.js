@@ -14,7 +14,6 @@ const tier = (key, t) => ({ _key: key, _type: 'tier', ...t })
 
 const PRODUCER_INCLUDED = [
   'Weekend Studio 4 access - producer members only',
-  'Overflow hours at £25/hr when you run past your allowance',
 ]
 const FILMED_SESSION = 'One professionally filmed session per year, shot and edited by us'
 
@@ -76,7 +75,7 @@ export const membershipPageContent = {
     heading: 'Your studio. *Every month.*',
     intro: 'Stop paying day rates. Lock in Studio 4 with a fixed monthly plan and show up whenever inspiration hits.',
     highlight: '',
-    stats: ['Save up to £620/mo', 'Studio 4 only'],
+    stats: ['Studio 4 only'],
     imageAlt: 'Studio 4 production room at Studio 808 Chelmsford',
     perksLabel: 'How it works',
     perks: [
@@ -98,7 +97,6 @@ export const membershipPageContent = {
     faqHeading: 'Common *questions.*',
     faq: [
       faq('unused', "What happens if I don't use all my hours?", "Your hours are valid for the calendar month. Unused hours don't roll over - so make sure you book them in."),
-      faq('overflow', 'Run out of hours in a big month?', 'Producer members book extra Studio 4 time at £25/hr - the member overflow rate - through normal checkout while your membership is active.'),
       faq('cancel', 'Can I cancel my membership?', 'You can cancel any time after your minimum commitment period (3 or 6 months depending on your plan). Your membership stays active until the end of your current billing period.'),
       faq('availability', 'Is Studio 4 always available to members?', 'Members get access to the standard booking calendar. We recommend booking early in the month to secure your preferred slots.'),
       faq('studio4', 'What is Studio 4?', 'Studio 4 is our dedicated music production room - a fully equipped space for beatmaking, recording, and music production. Located on the first floor at Studio 808, Chelmsford.'),

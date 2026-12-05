@@ -19,7 +19,6 @@ export interface TeaserModel {
   /** False with only the Sanity fallback: the card links to Cue's prices instead. */
   livePrices: boolean
   bestValueLabel: string
-  compareLabel: string
   creditBackLine: string
   terms: string
   foundingTerms: string
