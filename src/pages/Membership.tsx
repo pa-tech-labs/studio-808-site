@@ -1,16 +1,16 @@
-// /membership: Studio 808's two memberships (DJ and producer), inside the
-// site's own layout. Mirrors Cue's membership page (book.studio-808.com),
-// where people actually sign up: every Join button goes there, with the
-// chosen track pre-selected.
+// /membership: Studio 808's one membership, for DJs and producers, inside
+// the site's own layout. Mirrors Cue's membership page (book.studio-808.com),
+// where people actually sign up: every Join button goes there.
 //
 // Copy comes from the Sanity "membershipPage" singleton, falling back to the
 // bundled copy in lib/membershipPageContent.js when it is missing or
 // unreachable. Plan names, prices and perks come from Cue's public tiers
 // endpoint, falling back to the tiers stored on the singleton
-// (lib/membershipPlans.js). The same endpoint returns the producer room's
-// hours, which drive the members-only hours strip; it stays hidden when Cue
-// leaves them out. No savings against a public rate: Studio 4 is booked with
-// its engineer and the producer discount never covers the engineer.
+// (lib/membershipPlans.js). Nothing on the page reads a plan's name: a plan
+// renamed in Cue shows its new name and keeps its place, anchor and price.
+//
+// Studio 4 is not part of the membership; a short note near the end sends
+// people to its own page.
 //
 // Motion: one hero sequence on load, a once-only scroll reveal on sections
 // and cards. All of it is CSS plus the
@@ -18,84 +18,66 @@
 // prefers-reduced-motion.
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { Helmet } from 'react-helmet-async'
 import SEO from '../components/SEO'
 import Headline from '../components/Headline'
-import { DjPlanCard, FoundingLine, PlanCard, PlanFootnote, TermToggle } from '../components/PlanCards'
+import { FoundingLine, PlanCard, PlanFootnote } from '../components/PlanCards'
 import { useFoundingStatus, type FoundingStatus } from '../hooks/useFoundingStatus'
 import { ACCENT, BG, BORDER, BORDER_SM, F_BODY, F_HEAD, MUTED, MUTED_LT, SURF, TEXT, sectionLabel } from '../styles'
 import Reveal from '../components/Reveal'
 import { useMembershipData, type MembershipPlans } from '../hooks/useMembershipData'
 import { sanityImageUrl, type SanityImage } from '../lib/sanity'
-import { membershipPageContent, type MembershipImage, type TrackCopy } from '../lib/membershipPageContent.js'
+import { membershipPageContent, type MembershipImage, type MembershipPageContent, type PerkCard, type TrackCopy } from '../lib/membershipPageContent.js'
+import { teaserPriceLine } from '../lib/membershipTeaser.js'
 import { fillMinHours } from '../lib/roomPricing.js'
-import {
-  clock, creditBackLine, djCardModel, fillTerms, foundingPriceFor, heroPlanKey, isPrepaid, joinUrl, memberHoursWeek, pickTerm, planSlug,
-  planTerms, planValue, plansForTrack, priceFromLabel, producerRoom, trackShowsFounding,
-  type MembershipPlan, type MembershipRoom, type Span, type Track,
-} from '../lib/membershipPlans.js'
+import { STUDIO_4_PATH } from '../config/roomPositioning.js'
+import { formatPounds, heroPlanKey, isPrepaid, joinUrl, meterMonths, planCardModel, planSlugs, showsFounding, sortPlans, type MembershipPlan } from '../lib/membershipPlans.js'
 
+const HERO_IMAGE = '/images/studios/studio3-prodj-2.jpg'
 const FALLBACK_IMAGES = {
-  producer: '/images/studios/studio4-production-1.jpg',
   socials: '/images/studios/studio3-prodj-1.jpg',
-}
-
-/** The hero's background, one per track. */
-const HERO_IMAGES: Record<Track, string> = {
-  dj: '/images/studios/studio3-prodj-2.jpg',
-  producer: '/images/studios/studio4-production-1.jpg',
+  studio4: '/images/studios/studio4-production-2.jpg',
 }
 
 const imageUrl = (image: MembershipImage | null | undefined, width: number) =>
   sanityImageUrl(image as SanityImage | undefined, width)
-
-const trackFrom = (value: string | null): Track => (value === 'producer' ? 'producer' : 'dj')
 
 type Plans = MembershipPlans
 
 export default function Membership() {
   const { content, plans } = useMembershipData()
   const founding = useFoundingStatus()
-  const [params, setParams] = useSearchParams()
-  const track = trackFrom(params.get('type'))
-  // Producer plans show one minimum term at a time; ?term=3 or ?term=6 deep-links either.
-  const term = pickTerm(plans?.plans, track, params.get('term'))
   const { hash } = useLocation()
 
-  const setParam = (key: string, value: string) =>
-    setParams(prev => {
-      const next = new URLSearchParams(prev)
-      next.set(key, value)
-      return next
-    }, { replace: true, preventScrollReset: true })
-  const selectTrack = (t: Track) => setParam('type', t)
-  const selectTerm = (m: number) => setParam('term', String(m))
-
-  // A #plan-... link lands once the plans have loaded, on arrival
-  // or when the hash changes in place. A plan card on the other term switches
-  // the toggle to it first.
+  // A #plan-... link lands once the plans have loaded, on arrival or when
+  // the hash changes in place.
   const landed = useRef('')
   useEffect(() => {
     if (!plans || !content || !hash || landed.current === hash) return
     landed.current = hash
     const id = decodeURIComponent(hash.slice(1))
-    const plan = plansForTrack(plans.plans, track).find(p => planSlug(p) === id)
-    if (plan && plan.commitmentMonths !== term) selectTerm(plan.commitmentMonths)
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans, content, hash])
 
-  const c = content ?? membershipPageContent
-  const copy: TrackCopy = (track === 'dj' ? c.dj : c.producer) ?? {}
-  const showSocials = (c.socials?.showFor ?? ['dj']).includes(track)
+  const c: MembershipPageContent = content ?? membershipPageContent
+  const copy: TrackCopy = c.dj ?? membershipPageContent.dj ?? {}
+  const live = plans?.source === 'cue'
+  const priceLine = plans && live ? teaserPriceLine(plans.plans, founding, 'cue') : ''
+  // Sections newer than the singleton's stored copy fall back to the
+  // bundled copy until they are filled in, so the page is whole either way.
+  const audiences = (c.audiences ?? membershipPageContent.audiences ?? []).filter(a => a?.title)
+  const studio4Note = c.studio4Note ?? membershipPageContent.studio4Note
+  const perks = copy.perks ?? []
 
   return (
     <>
       <SEO
-        title={c.seoTitle || 'Membership | Studio 808 Chelmsford'}
-        description={c.seoDescription || c.intro || 'Studio 808 membership for DJs and producers.'}
+        title={c.seoTitle || 'Membership for DJs and Producers | Studio 808 Chelmsford'}
+        description={c.seoDescription || c.intro || 'One Studio 808 membership for DJs and producers.'}
         canonical="/membership"
       />
+      {content && <Helmet><script type="application/ld+json">{JSON.stringify(membershipJsonLd(c, live ? plans!.plans : []))}</script></Helmet>}
       <style>{CSS}</style>
 
       {!content ? (
@@ -105,7 +87,7 @@ export default function Membership() {
           {/* Hero */}
           <section className="mp-hero" data-nav-hero style={{ borderBottom: `1px solid ${BORDER}` }}>
             <div className="mp-hero-media" aria-hidden="true">
-              <img key={track} className="mp-hero-bg" src={HERO_IMAGES[track]} alt="" />
+              <img className="mp-hero-bg" src={HERO_IMAGE} alt="" />
             </div>
             <div data-nav-hero-content style={{ position: 'relative', maxWidth: '720px', margin: '0 auto', textAlign: 'center' }}>
               {c.eyebrow && <span className="mp-seq" style={{ ...sectionLabel, '--s': 0 } as CSSProperties}>{c.eyebrow}</span>}
@@ -116,24 +98,24 @@ export default function Membership() {
               )}
               {c.intro && <p className="mp-seq" style={{ fontFamily: F_BODY, fontSize: '17px', color: MUTED_LT, lineHeight: 1.6, margin: '0 auto', maxWidth: '560px', '--s': 3 } as CSSProperties}>{c.intro}</p>}
 
-              <Selector
-                track={track}
-                onSelect={selectTrack}
-                labels={{ dj: c.selector?.djLabel || "I'm a DJ", producer: c.selector?.producerLabel || "I'm a producer" }}
-                prices={plans?.source === 'cue' ? { dj: priceFromLabel(plans.plans, 'dj'), producer: priceFromLabel(plans.plans, 'producer') } : null}
-              />
+              {audiences.length > 0 && <Audiences items={audiences} />}
+
+              <div className="mp-hero-actions mp-seq" style={{ '--s': 5 } as CSSProperties}>
+                <a href="#plans" className="mp-btn">See the plans</a>
+                <span className="mp-hero-price" aria-live="polite">{priceLine}</span>
+              </div>
             </div>
           </section>
 
-          {/* Track intro + perks cards */}
+          {/* Intro + perk cards */}
           <section className="mp-section" style={{ borderBottom: `1px solid ${BORDER}` }}>
             <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-              <TrackIntro copy={copy} image={track === 'producer' ? imageUrl(copy.image, 1200) ?? FALLBACK_IMAGES.producer : imageUrl(copy.image, 1200)} />
-              {(copy.perks?.length ?? 0) > 0 && (
+              <TrackIntro copy={copy} image={imageUrl(copy.image, 1200)} />
+              {perks.length > 0 && (
                 <div style={{ marginTop: '48px' }}>
                   {copy.perksLabel && <Reveal style={{ textAlign: 'center' }}><span style={sectionLabel}>{copy.perksLabel}</span></Reveal>}
-                  <div className="mp-grid3">
-                    {copy.perks!.map((p, i) => (
+                  <div className="mp-perks" data-count={perks.length}>
+                    {perks.map((p, i) => (
                       <Reveal key={p._key ?? p.title ?? i} index={i}>
                         <PerkCardView index={i} icon={p.icon} title={p.title} body={fillMinHours(p.body, plans?.minBookingHours)} />
                       </Reveal>
@@ -144,21 +126,19 @@ export default function Membership() {
             </div>
           </section>
 
-          {track === 'producer' && plans && <ProducerBlocks plans={plans} />}
-
           {/* Plans */}
           <section id="plans" className="mp-section" style={{ borderBottom: `1px solid ${BORDER}` }}>
-            <div style={{ maxWidth: track === 'dj' ? '1040px' : '920px', margin: '0 auto' }}>
+            <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
               <Reveal style={{ textAlign: 'center', marginBottom: '28px' }}>
                 {copy.planLabel && <span style={sectionLabel}>{copy.planLabel}</span>}
                 {copy.planIntro && <p style={{ fontFamily: F_BODY, fontSize: '15px', color: MUTED, lineHeight: 1.6, margin: '0 auto', maxWidth: '520px' }}>{copy.planIntro}</p>}
               </Reveal>
-              <PlanList track={track} term={term} onTerm={selectTerm} plans={plans} copy={copy} founding={founding} />
+              <PlanList plans={plans} copy={copy} founding={founding} />
             </div>
           </section>
 
           {/* Your set, on our socials */}
-          {showSocials && c.socials && (
+          {c.socials && (c.socials.heading || c.socials.body) && (
             <section className="mp-section" style={{ borderBottom: `1px solid ${BORDER}` }}>
               <Reveal className="mp-split" style={{ maxWidth: '1040px', margin: '0 auto' }}>
                 <div>
@@ -207,6 +187,9 @@ export default function Membership() {
             </section>
           )}
 
+          {/* Studio 4: booked on its own, not part of the membership */}
+          {studio4Note && (studio4Note.heading || studio4Note.body) && <Studio4Note note={studio4Note} />}
+
           {/* Join */}
           {copy.cta && (
             <section className="mp-cta" style={{ textAlign: 'center' }}>
@@ -217,8 +200,8 @@ export default function Membership() {
                   </h2>
                 )}
                 {copy.cta.body && <p style={{ fontFamily: F_BODY, fontSize: '16px', color: MUTED, margin: '0 0 28px', lineHeight: 1.65 }}>{copy.cta.body}</p>}
-                <a href={joinUrl(track)} className="mp-btn" style={{ fontSize: '15px', padding: '16px 32px' }}>
-                  {copy.cta.buttonLabel || 'Join now'}
+                <a href={joinUrl()} className="mp-btn" style={{ fontSize: '15px', padding: '16px 32px' }}>
+                  {copy.cta.buttonLabel || 'Join the membership'}
                 </a>
               </Reveal>
             </section>
@@ -229,35 +212,82 @@ export default function Membership() {
   )
 }
 
-function Selector({ track, onSelect, labels, prices }: {
-  track: Track
-  onSelect: (t: Track) => void
-  labels: Record<Track, string>
-  prices: Record<Track, string> | null
-}) {
+/**
+ * schema.org data for the page: one membership Service for DJs and
+ * producers, its live plans as offers (names and prices as Cue returns them,
+ * none while Cue is unreachable). A term plan's price is its upfront price.
+ */
+function membershipJsonLd(c: MembershipPageContent, plans: MembershipPlan[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Studio 808 Membership',
+    serviceType: 'Studio membership',
+    description: c.seoDescription || c.intro || undefined,
+    url: 'https://www.studio-808.com/membership',
+    provider: { '@type': 'LocalBusiness', name: 'Studio 808', url: 'https://www.studio-808.com' },
+    areaServed: { '@type': 'City', name: 'Chelmsford' },
+    audience: [{ '@type': 'Audience', audienceType: 'DJs' }, { '@type': 'Audience', audienceType: 'Music producers' }],
+    ...(plans.length > 0 ? {
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Membership plans',
+        itemListElement: sortPlans(plans).map(p => ({
+          '@type': 'Offer',
+          name: p.name,
+          priceCurrency: 'GBP',
+          ...(isPrepaid(p)
+            ? { price: String(p.termPrice), description: `Paid once for ${p.termMonths} months (${formatPounds(p.monthlyPrice)} a month).` }
+            : { price: String(p.monthlyPrice), priceSpecification: { '@type': 'UnitPriceSpecification', price: String(p.monthlyPrice), priceCurrency: 'GBP', unitText: 'per month' } }),
+          url: joinUrl(),
+        })),
+      },
+    } : {}),
+  }
+}
+
+/** Who the membership is for: two quiet cards under the hero intro, where the old DJ / producer picker sat. */
+function Audiences({ items }: { items: PerkCard[] }) {
   return (
-    <div className="mp-selector mp-seq" role="group" aria-label="Choose a membership" style={{ '--s': 4 } as CSSProperties}>
-      {(['dj', 'producer'] as const).map(t => {
-        const active = track === t
-        return (
-          <button
-            key={t}
-            type="button"
-            onClick={() => onSelect(t)}
-            aria-pressed={active}
-            className="mp-choice"
-            style={{
-              background: active ? 'rgba(240,237,232,0.1)' : 'rgba(13,13,13,0.55)',
-              borderColor: active ? 'rgba(240,237,232,0.6)' : BORDER_SM,
-            }}
-          >
-            <Icon name={t === 'dj' ? 'disc' : 'sliders'} color={active ? TEXT : MUTED} />
-            <span style={{ fontSize: '16px', fontWeight: 700 }}>{labels[t]}</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: MUTED, minHeight: '1.2em' }}>{prices?.[t] ?? ''}</span>
-          </button>
-        )
-      })}
-    </div>
+    <ul className="mp-aud" aria-label="Who the membership is for">
+      {items.map((a, i) => (
+        <li key={a._key ?? a.title} className="mp-aud-item mp-seq" style={{ '--s': 4 + i * 0.5 } as CSSProperties}>
+          {a.icon && <span className="mp-aud-icon"><Icon name={a.icon} size={20} color={TEXT} /></span>}
+          <span>
+            <span className="mp-aud-title">{a.title}</span>
+            {a.body && <span className="mp-aud-body">{a.body}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Studio4Note({ note }: { note: NonNullable<MembershipPageContent['studio4Note']> }) {
+  return (
+    <section className="mp-section" aria-labelledby="mp-s4-h" style={{ borderBottom: `1px solid ${BORDER}` }}>
+      <Reveal className="mp-card mp-card-static mp-s4" style={{ maxWidth: '1040px', margin: '0 auto' }}>
+        <img
+          src={imageUrl(note.image, 800) ?? FALLBACK_IMAGES.studio4}
+          alt={note.imageAlt || 'Studio 4 at Studio 808 Chelmsford'}
+          loading="lazy"
+          className="mp-s4-img"
+        />
+        <div className="mp-s4-text">
+          {note.eyebrow && <span style={sectionLabel}>{note.eyebrow}</span>}
+          {note.heading && (
+            <h2 id="mp-s4-h" className="mh" style={{ fontSize: 'clamp(24px, 4vw, 32px)', color: TEXT, margin: '0 0 10px', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
+              <Headline text={note.heading} />
+            </h2>
+          )}
+          {note.body && <p style={{ fontFamily: F_BODY, fontSize: '15px', color: MUTED, lineHeight: 1.65, margin: '0 0 18px', maxWidth: '52ch' }}>{note.body}</p>}
+          <Link to={STUDIO_4_PATH} className="mp-link">
+            {note.linkLabel || 'See Studio 4'}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </Link>
+        </div>
+      </Reveal>
+    </section>
   )
 }
 
@@ -308,22 +338,19 @@ function PerkCardView({ index, icon, title, body }: { index: number; icon?: stri
   )
 }
 
-function PlanList({ track, term, onTerm, plans, copy, founding }: {
-  track: Track
-  term: number
-  onTerm: (m: number) => void
+function PlanList({ plans, copy, founding }: {
   plans: Plans | undefined
   copy: TrackCopy
   founding: FoundingStatus
 }) {
   if (!plans) {
     return (
-      <div className="pc-scope pc-grid" aria-busy="true" aria-label="Loading plans">
-        {[0, 1].map(i => <div key={i} className="pc-card" style={{ minHeight: '420px', pointerEvents: 'none' }} />)}
+      <div className="pc-scope pc-set" data-count={3} aria-busy="true" aria-label="Loading plans">
+        {[0, 1, 2].map(i => <div key={i} className="pc-card" style={{ minHeight: '420px', pointerEvents: 'none' }} />)}
       </div>
     )
   }
-  const list = plansForTrack(plans.plans, track)
+  const list = sortPlans(plans.plans)
   if (list.length === 0) {
     return <p style={{ fontFamily: F_BODY, fontSize: '15px', color: MUTED, textAlign: 'center' }}>No plans are open right now. Check back soon.</p>
   }
@@ -332,80 +359,34 @@ function PlanList({ track, term, onTerm, plans, copy, founding }: {
   // nothing founding, and each card links to Cue's current prices.
   const live = plans.source === 'cue'
   const f: FoundingStatus | null = live ? founding : null
-  const heroKey = heroPlanKey(plans.plans, track, f)
-  const terms = planTerms(plans.plans, track)
-  const remaining = track === 'dj' ? founding.dj : founding.producer
-  const cap = track === 'dj' ? founding.djCap : founding.producerCap
-  // DJ founding is a locked discount; producer founding is recognition at the
-  // standard price. Either way only while a plan's offer is open in Cue.
-  const isFounding = live && trackShowsFounding(plans.plans, track, f)
+  const heroKey = heroPlanKey(list, f)
+  const isFounding = live && showsFounding(list, f)
+  const months = meterMonths(list)
+  const slugs = planSlugs(list)
 
-  const card = (p: MembershipPlan) => {
-    const value = planValue(p)
-    return (
-      <PlanCard
-        plan={p}
-        price={live ? foundingPriceFor(p, f) ?? p.monthlyPrice : null}
-        value={live ? value : { perHour: null, credit: null }}
-        creditLine={live ? creditBackLine(copy.creditBackLine, value.credit) : ''}
-        hero={p.key === heroKey}
-        heroLabel={copy.bestValueLabel || 'Best value'}
-        joinHref={joinUrl(p.track)}
-        joinLabel={copy.joinLabel || 'Join Now'}
-      />
-    )
-  }
-  const grid = (items: MembershipPlan[]) => (
-    <div className="pc-grid">
-      {items.map((p, i) => <Reveal key={p.key} index={i}>{card(p)}</Reveal>)}
-    </div>
-  )
-
-  // DJ plans: one set, rolling first then prepaid terms by length, each card
-  // carrying its own terms line, so the footnote drops the standard terms.
-  if (track === 'dj') {
-    const meterMonths = Math.max(1, ...list.map(p => (isPrepaid(p) ? p.termMonths ?? 1 : Math.max(1, p.commitmentMonths))))
-    return (
-      <div key={track} className="pc-scope pc-fade">
-        <FoundingLine note={isFounding ? copy.foundingPriceNote : null} remaining={remaining} cap={cap} />
-        <div className="pc-set" data-count={list.length}>
-          {list.map((p, i) => (
-            <Reveal key={p.key} index={i}>
-              <DjPlanCard
-                plan={p}
-                model={djCardModel(p, { plans: plans.plans, rooms: plans.rooms, founding: f })!}
-                showPrice={live}
-                meterMonths={meterMonths}
-                hero={live && list.length > 1 && p.key === heroKey}
-                heroLabel={copy.bestValueLabel || 'Best value'}
-                joinHref={joinUrl(p.track)}
-                joinLabel={copy.joinLabel || 'Join Now'}
-              />
-            </Reveal>
-          ))}
-        </div>
-        <PlanFootnote lines={[isFounding ? copy.foundingTerms : '', copy.creditLine]} />
-      </div>
-    )
-  }
-
+  // Rolling first, then prepaid terms by length, each card carrying its own
+  // terms line, so the footnote holds only the founding terms and the credit line.
   return (
-    <div key={track} className="pc-scope pc-fade">
-      <FoundingLine note={isFounding ? copy.foundingPriceNote : null} remaining={remaining} cap={cap} />
-      {terms.length > 1 ? (
-        <>
-          <TermToggle terms={terms} value={term} onChange={onTerm} label="Minimum term" />
-          {/* Every term stays in the page, so each card is linkable; the one on show crossfades in. */}
-          <div className="pc-stack">
-            {terms.map(m => (
-              <div key={m} className={`pc-pane${m === term ? ' pc-pane-on' : ''}`} inert={m !== term}>
-                {grid(list.filter(p => isPrepaid(p) || p.commitmentMonths === m))}
-              </div>
-            ))}
-          </div>
-        </>
-      ) : grid(list)}
-      <PlanFootnote lines={[fillTerms(isFounding ? copy.foundingTerms : copy.standardTerms, { commitmentMonths: term }), copy.creditLine]} />
+    <div className="pc-scope pc-fade">
+      <FoundingLine note={isFounding ? copy.foundingPriceNote : null} remaining={founding.remaining} cap={founding.cap} />
+      <div className="pc-set" data-count={list.length}>
+        {list.map((p, i) => (
+          <Reveal key={p.key} index={i}>
+            <PlanCard
+              plan={p}
+              slug={slugs.get(p.key)}
+              model={planCardModel(p, { plans: list, rooms: plans.rooms, founding: f })!}
+              showPrice={live}
+              meterMonths={months}
+              hero={live && list.length > 1 && p.key === heroKey}
+              heroLabel={copy.bestValueLabel || 'Best value'}
+              joinHref={joinUrl()}
+              joinLabel={copy.joinLabel || 'Join Now'}
+            />
+          </Reveal>
+        ))}
+      </div>
+      <PlanFootnote lines={[isFounding ? copy.foundingTerms : '', copy.creditLine]} />
     </div>
   )
 }
@@ -420,87 +401,6 @@ function HeroHeading({ text }: { text: string }) {
       {m[1].endsWith(' ') ? ' ' : null}
       <em className="mp-seq" style={{ '--s': 2 } as CSSProperties}>{m[2]}</em>
     </>
-  )
-}
-
-/** The producer page's two data blocks, each hidden when Cue gave no room data. */
-function ProducerBlocks({ plans }: { plans: Plans }) {
-  if (plans.source !== 'cue') return null
-  const room = producerRoom(plans.plans, plans.rooms)
-  if (!room) return null
-  const producerTierIds = plansForTrack(plans.plans, 'producer').map(p => p.key)
-  return (
-    <>
-      <MemberHoursBlock room={room} producerTierIds={producerTierIds} />
-    </>
-  )
-}
-
-
-function MemberHoursBlock({ room, producerTierIds }: { room: MembershipRoom; producerTierIds: string[] }) {
-  const week = memberHoursWeek(room, producerTierIds)
-  if (!week.axis || (!week.hasEvenings && !week.hasWeekends)) return null
-  const [from, to] = [Math.floor(week.axis[0] / 60) * 60, Math.ceil(week.axis[1] / 60) * 60]
-  const pos = (m: number) => ((m - from) / (to - from)) * 100
-  const ticks: number[] = []
-  for (let m = from; m <= to; m += 60) ticks.push(m)
-  const heading = week.hasEvenings && week.hasWeekends
-    ? 'Evenings and weekends are members only'
-    : week.hasWeekends ? 'Weekends are members only' : 'Evenings are members only'
-  const range = ([a, b]: Span) => `${clock(a)} to ${clock(b)}`
-  const segLabel = ([a, b]: Span) => `${clock(a)}-${clock(b)}`
-
-  return (
-    <section className="mp-section" aria-labelledby="mp-hours-h" style={{ borderBottom: `1px solid ${BORDER}` }}>
-      <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-        <Reveal style={{ marginBottom: '28px', maxWidth: '640px' }}>
-          <h2 id="mp-hours-h" className="mh" style={{ fontSize: 'clamp(28px, 5vw, 44px)', color: TEXT, margin: '0 0 10px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-            {heading}
-          </h2>
-          <p className="mp-subline">Members get more access to {room.name || 'the studio'}.</p>
-        </Reveal>
-
-        <Reveal className="mp-card mp-card-static mp-week">
-          <div className="mp-key" aria-hidden="true">
-            <span><i className="mp-swatch mp-swatch-public" />Public hours</span>
-            <span><i className="mp-swatch mp-swatch-member" />Members only</span>
-          </div>
-          <div className="mp-week-grid">
-            <div className="mp-week-row mp-ticks" aria-hidden="true">
-              <span />
-              <span className="mp-track">
-                {ticks.map((m, i) => (
-                  <span key={m} className={`mp-tick${i % 2 === 0 ? ' mp-tick-2' : ''}${i % 4 === 0 ? ' mp-tick-4' : ''}`} style={{ left: `${pos(m)}%` }}>{clock(m)}</span>
-                ))}
-              </span>
-            </div>
-            <ul className="mp-week-list">
-              {week.days.map((d, i) => (
-                <Reveal as="li" key={d.day} index={i} className="mp-week-row">
-                  <span className="mp-day" aria-hidden="true">{d.short}</span>
-                  <span className="mp-track" aria-hidden="true">
-                    {d.public && (
-                      <span className="mp-seg mp-seg-public" style={{ left: `${pos(d.public[0])}%`, width: `${pos(d.public[1]) - pos(d.public[0])}%` }}>
-                        {pos(d.public[1]) - pos(d.public[0]) > 30 && <span>{segLabel(d.public)}</span>}
-                      </span>
-                    )}
-                    {d.members.map(r => (
-                      <span key={r[0]} className="mp-seg mp-seg-member" style={{ left: `${pos(r[0])}%`, width: `${pos(r[1]) - pos(r[0])}%` }}>
-                        {pos(r[1]) - pos(r[0]) > 30 && <span>{segLabel(r)}</span>}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="mp-sr">
-                    {d.long}: {d.public ? `public ${range(d.public)}` : 'closed to the public'}
-                    {d.members.length > 0 ? `. Members only ${d.members.map(range).join(' and ')}.` : '.'}
-                  </span>
-                </Reveal>
-              ))}
-            </ul>
-          </div>
-        </Reveal>
-      </div>
-    </section>
   )
 }
 
@@ -533,83 +433,75 @@ const CSS = `
   .mp-hero-bg { width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: 50% 40%; animation: mp-zoom 18s ${EASE_OUT} both; }
   @keyframes mp-zoom { from { transform: scale(1.12); } to { transform: scale(1); } }
   .mp-seq { display: inline-block; animation: mp-rise 700ms ${EASE_OUT} both; animation-delay: calc(var(--s, 0) * 110ms + 120ms); }
-  p.mp-seq, .mp-selector.mp-seq { display: block; }
-  .mp-selector.mp-seq { display: grid; }
+  p.mp-seq { display: block; }
   @keyframes mp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* Who it is for: where the DJ / producer picker sat, two quiet cards, not buttons */
+  .mp-aud { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr; gap: 10px; max-width: 560px; margin: 32px auto 0; text-align: left; }
+  .mp-aud-item.mp-seq { display: flex; }
+  .mp-aud-item { align-items: flex-start; gap: 12px; border: 1px solid ${BORDER_SM}; border-radius: 12px; padding: 14px 16px; background: rgba(13,13,13,0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .mp-aud-icon { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(240,237,232,0.06); border: 1px solid ${BORDER_SM}; }
+  .mp-aud-title { display: block; font-family: ${F_BODY}; font-size: 15px; font-weight: 700; color: ${TEXT}; line-height: 1.3; }
+  .mp-aud-body { display: block; margin-top: 3px; font-family: ${F_BODY}; font-size: 13px; color: ${MUTED_LT}; line-height: 1.5; }
+  .mp-hero-actions.mp-seq { display: flex; }
+  .mp-hero-actions { flex-direction: column; align-items: center; gap: 12px; margin-top: 28px; }
+  .mp-hero-price { font-family: ${F_HEAD}; font-style: italic; font-size: 18px; color: ${MUTED_LT}; min-height: 1.3em; }
 
   .mp-section { padding: 56px 16px; }
   #plans, .pc-card { scroll-margin-top: 136px; }
   .mp-cta { padding: 72px 16px 88px; }
-  .mp-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 480px; margin: 32px auto 0; }
-  .mp-choice { cursor: pointer; font-family: ${F_BODY}; color: ${TEXT}; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid; border-radius: 12px; padding: 18px 12px; backdrop-filter: blur(6px); transition: border-color 200ms ease, background-color 200ms ease; }
-  .mp-grid2, .mp-grid3 { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  .mp-grid3 { margin-top: 4px; }
+  .mp-grid2, .mp-perks { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .mp-perks { margin-top: 4px; }
   .mp-split { display: grid; grid-template-columns: 1fr; gap: 28px; align-items: center; }
   .mp-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .mp-selector button:focus-visible, main a:focus-visible { outline: 2px solid ${TEXT}; outline-offset: 3px; }
+  main a:focus-visible { outline: 2px solid ${TEXT}; outline-offset: 3px; }
   .mp-subline { font-family: ${F_HEAD}; font-style: italic; font-size: clamp(18px, 2.4vw, 22px); line-height: 1.45; color: ${MUTED_LT}; margin: 0; max-width: 60ch; }
 
   /* Reveal: fade and rise once, siblings 70ms apart */
-  .mp-grid2 > .rv, .mp-grid3 > .rv { display: flex; flex-direction: column; }
-  .mp-grid2 > .rv > .mp-card, .mp-grid3 > .rv > .mp-card { flex: 1; }
+  .mp-grid2 > .rv, .mp-perks > .rv { display: flex; flex-direction: column; }
+  .mp-grid2 > .rv > .mp-card, .mp-perks > .rv > .mp-card { flex: 1; }
 
   /* Cards, media, pills, buttons */
   .mp-card { background: ${SURF}; border: 1px solid ${BORDER}; border-radius: 12px; box-shadow: var(--mp-shadow); transition: transform 220ms ${EASE_OUT}, border-color 220ms ease; }
   .mp-media { display: block; width: 100%; object-fit: cover; border-radius: 12px; border: 1px solid ${BORDER}; box-shadow: var(--mp-shadow); }
   .mp-btn { position: relative; isolation: isolate; overflow: hidden; display: inline-block; background: ${ACCENT}; color: ${BG}; border: none; border-radius: 999px; padding: 13px 28px; font-family: ${F_BODY}; font-size: 14px; font-weight: 700; line-height: 1; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
   .mp-btn::before { content: ''; position: absolute; inset: 0; z-index: -1; background: ${TEXT}; transform: scaleX(0); transform-origin: left center; transition: transform 300ms ${EASE_OUT}; }
-  .mp-pick { display: inline-block; align-self: flex-start; font-family: ${F_BODY}; font-size: 12px; font-weight: 700; color: ${BG}; background: ${ACCENT}; border-radius: 999px; padding: 5px 12px; margin-bottom: 12px; }
+  .mp-link { display: inline-flex; align-items: center; gap: 8px; font-family: ${F_BODY}; font-size: 14px; font-weight: 700; color: ${TEXT}; text-decoration: none; border: 1px solid rgba(240,237,232,0.18); border-radius: 999px; padding: 10px 18px; transition: border-color 200ms ease; }
+  .mp-link svg { transition: transform 220ms ${EASE_OUT}; }
   @media (hover: hover) and (pointer: fine) {
     .mp-card:not(.mp-card-static):hover { transform: translateY(-4px); border-color: rgba(232,53,90,0.7); }
     .mp-btn:hover::before { transform: scaleX(1); }
-    .mp-choice:hover { border-color: rgba(240,237,232,0.45) !important; }
+    .mp-link:hover { border-color: rgba(232,53,90,0.6); }
+    .mp-link:hover svg { transform: translateX(3px); }
   }
   .mp-btn:focus-visible::before { transform: scaleX(1); }
 
-  /* What members save */
+  /* Studio 4: a side note, photo beside the text */
+  .mp-s4 { display: grid; grid-template-columns: 1fr; overflow: hidden; }
+  .mp-s4-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .mp-s4-text { padding: 24px; }
 
-  /* Members-only hours */
-  .mp-week { padding: 20px 16px; }
-  .mp-key { display: flex; flex-wrap: wrap; gap: 8px 20px; font-family: ${F_BODY}; font-size: 13px; color: ${MUTED_LT}; margin-bottom: 18px; }
-  .mp-key span { display: inline-flex; align-items: center; gap: 8px; }
-  .mp-swatch { display: inline-block; width: 22px; height: 10px; border-radius: 999px; }
-  .mp-swatch-public, .mp-seg-public { background: rgba(240,237,232,0.2); }
-  .mp-swatch-member, .mp-seg-member { background: ${ACCENT}; }
-  .mp-week-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .mp-week-row { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; }
-  .mp-day { font-family: ${F_BODY}; font-size: 13px; font-weight: 700; color: ${TEXT}; }
-  .mp-track { position: relative; display: block; height: 30px; border-radius: 8px; background: rgba(240,237,232,0.03); }
-  .mp-ticks .mp-track { height: 18px; background: none; margin-bottom: 4px; }
-  .mp-tick { position: absolute; top: 0; transform: translateX(-50%); font-family: ${F_BODY}; font-size: 11px; color: ${MUTED_LT}; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* Ticks: every 4 hours on phones, every 2 from 640px */
-  .mp-tick { display: none; }
-  .mp-tick-4 { display: block; }
-  .mp-tick:first-child { transform: none; }
-  .mp-tick:last-child { transform: translateX(-100%); }
-  .mp-seg { position: absolute; top: 0; bottom: 0; border-radius: 8px; display: flex; align-items: center; padding: 0 10px; overflow: hidden; transform-origin: left center; transform: scaleX(0); transition: transform 700ms ${EASE_OUT}; transition-delay: calc(var(--rv-i, 0) * 70ms + 120ms); }
-  .rv-in .mp-seg { transform: scaleX(1); }
-  .mp-seg > span { font-family: ${F_BODY}; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .mp-seg-public > span { color: ${TEXT}; }
-  .mp-seg-member > span { color: ${BG}; }
-
-  @media (max-width: 359px) { .mp-selector { grid-template-columns: 1fr; } }
   @media (min-width: 640px) {
     .mp-hero { padding: 152px 24px 64px; }
     .mp-section { padding: 80px 24px; }
     .mp-cta { padding: 100px 24px; }
     .mp-grid2 { grid-template-columns: 1fr 1fr; }
-    .mp-tick-2 { display: block; }
-    .mp-week { padding: 28px; }
-    .mp-week-row { grid-template-columns: 48px 1fr; gap: 14px; }
+    .mp-aud { grid-template-columns: 1fr 1fr; }
+    .mp-hero-actions { flex-direction: row; justify-content: center; gap: 18px; }
+    .mp-perks { grid-template-columns: 1fr 1fr; }
+    .mp-s4 { grid-template-columns: minmax(220px, 2fr) 3fr; align-items: center; }
+    .mp-s4-img { height: 100%; aspect-ratio: auto; min-height: 240px; }
+    .mp-s4-text { padding: 32px 36px; }
   }
   @media (min-width: 900px) {
-    .mp-grid3 { grid-template-columns: repeat(3, 1fr); }
+    .mp-perks[data-count="3"], .mp-perks[data-count="5"], .mp-perks[data-count="6"] { grid-template-columns: repeat(3, 1fr); }
     .mp-split { grid-template-columns: 1fr 1fr; gap: 48px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .mp-hero-bg, .mp-seq { animation: none; }
-    .mp-card, .mp-btn::before, .mp-choice { transition: none; }
+    .mp-card, .mp-btn::before, .mp-link, .mp-link svg { transition: none; }
     .mp-card:not(.mp-card-static):hover { transform: none; }
+    .mp-link:hover svg { transform: none; }
   }
 `

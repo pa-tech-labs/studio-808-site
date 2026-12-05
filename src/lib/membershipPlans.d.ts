@@ -1,20 +1,15 @@
-export type Track = 'dj' | 'producer'
-
 export interface MembershipPlan {
+  /** Cue's tier id (or, for a Sanity fallback tier, its Cue tier id or _key). */
   key: string
-  track: Track
   name: string
   monthlyPrice: number
-  hoursPerMonth: number
   commitmentMonths: number
-  /** Founding price in pounds (DJ tiers only), null when there is none. */
+  /** Founding price in pounds, null when there is none. */
   foundingPrice: number | null
-  /** Booking credit each month in pounds (DJ tiers), null when there is none. */
+  /** Booking credit each month in pounds, null when there is none. */
   monthlyCredit?: number | null
   included: string[]
-  /** The room a producer plan books into (Cue's room_venue_id), null otherwise. */
-  roomId?: string | null
-  /** 'prepaid_term' for a plan paid upfront for a fixed term; absent on Sanity plans. */
+  /** 'prepaid_term' for a plan paid upfront for a fixed term. */
   billingModel?: 'subscription' | 'prepaid_term'
   /** Prepaid plans: the term in months and its upfront price in pounds. monthlyPrice is the per-month equivalent. */
   termMonths?: number | null
@@ -29,6 +24,8 @@ export interface MembershipPlan {
   foundingOpen?: boolean
   /** Cue's member_rates: per room, what a member on this plan pays per band. */
   memberRates?: MemberRoomRates[]
+  /** Sanity fallback tiers: the Cue tier id the tier stands in for. */
+  cueTierId?: string | null
 }
 
 export interface MemberBandRate { day: number; start: string; end: string; label: string; price: number; memberPrice: number }
@@ -50,41 +47,32 @@ export interface MembershipRoom {
 /** One public price band: a day, a window and its £/hr. */
 export interface PriceBand { day: number; start: string; end: string; label: string; price: number }
 
-/** Minutes from midnight, [start, end). */
-export type Span = [number, number]
-
-export interface WeekDay {
-  day: number
-  short: string
-  long: string
-  public: Span | null
-  members: Span[]
-}
-
 /** A tier as stored on the Sanity membershipPage singleton. */
 export interface StoredTier {
   _key?: string
+  /** Set on tiers saved before the single membership; only "dj" counts. */
   track?: string | null
+  cueTierId?: string | null
   name?: string | null
   monthlyPrice?: number | null
   foundingPrice?: number | null
   monthlyCredit?: number | null
-  hoursPerMonth?: number | null
   commitmentMonths?: number | null
+  termMonths?: number | null
+  termPrice?: number | null
+  creditRollover?: boolean | null
   included?: string[] | null
 }
 
 export interface FoundingInfo {
-  dj: number | null
-  producer: number | null
-  djCap: number
-  producerCap: number
-  prices: Record<string, number>
-  /** Per Cue tier id: whether its founding offer is open, and its price in pounds. */
-  plans: Record<string, { open: boolean; price: number | null }>
+  /** Founding places left, null when unknown. */
+  remaining: number | null
+  cap: number
+  /** Per Cue tier id: whether its founding offer is open (null: not said), and its price in pounds. */
+  plans: Record<string, { open: boolean | null; price: number | null }>
 }
 
-export interface DjCardModel {
+export interface PlanCardModel {
   prepaid: boolean
   headline: { amount: string; unit: string }
   was: string
@@ -100,19 +88,18 @@ export interface DjCardModel {
 export declare const CUE_API_URL: string
 export declare const CUE_TENANT_ID: string
 export declare const CUE_MEMBERSHIP_URL: string
-export declare const TRACKS: readonly Track[]
+export declare const MEMBERSHIP_TYPE: string
 
-export declare function joinUrl(track: string | null | undefined): string
+export declare function joinUrl(): string
 export declare function tiersUrl(apiUrl?: string, tenantId?: string): string
 export declare function foundingStatusUrl(apiUrl?: string, tenantId?: string): string
 export declare function mapCueTiers(body: unknown): MembershipPlan[]
 export declare function mapSanityTiers(tiers: StoredTier[] | null | undefined): MembershipPlan[]
 export declare function mapCueRooms(body: unknown): MembershipRoom[]
-export declare function withDefaultPerks(plan: MembershipPlan, roomName?: string, defaults?: Record<string, string[]>): MembershipPlan
+export declare function withDefaultPerks(plan: MembershipPlan, defaults?: string[]): MembershipPlan
 export declare function mergePlans(
   cuePlans: MembershipPlan[] | null | undefined,
   sanityPlans: MembershipPlan[] | null | undefined,
-  rooms?: MembershipRoom[] | null,
 ): { plans: MembershipPlan[]; source: 'cue' | 'sanity' }
 export interface CueFetchOptions {
   fetchImpl?: (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>
@@ -122,45 +109,26 @@ export interface CueFetchOptions {
 }
 export declare function fetchCueMembership(opts?: CueFetchOptions): Promise<{ plans: MembershipPlan[]; rooms: MembershipRoom[]; minBookingHours: number | null }>
 export declare function minBookingHoursOf(body: unknown): number | null
-export declare function fetchCueTiers(opts?: CueFetchOptions): Promise<MembershipPlan[]>
 export declare function loadPlans(opts?: CueFetchOptions & { sanityTiers?: StoredTier[] | null }): Promise<{ plans: MembershipPlan[]; source: 'cue' | 'sanity' }>
-export declare function plansForTrack(plans: MembershipPlan[] | null | undefined, track: Track): MembershipPlan[]
+export declare function isPrepaid(plan: MembershipPlan | null | undefined): boolean
+export declare function sortPlans(plans: MembershipPlan[] | null | undefined): MembershipPlan[]
 export declare function formatPounds(amount: number): string
-export declare function priceFromLabel(plans: MembershipPlan[] | null | undefined, track: Track): string
-export declare function perHourLabel(plan: MembershipPlan | null | undefined): string
 export declare function parseFoundingStatus(body: unknown): FoundingInfo
+export declare function foundingOpenFor(plan: MembershipPlan | null | undefined, founding: Partial<FoundingInfo> | null | undefined): boolean
 export declare function foundingPriceFor(plan: MembershipPlan | null | undefined, founding: Partial<FoundingInfo> | null | undefined): number | null
-export declare function fillTerms(template: string | null | undefined, plan: Pick<MembershipPlan, 'commitmentMonths'> | null | undefined): string
-export declare function producerRoom(plans: MembershipPlan[] | null | undefined, rooms: MembershipRoom[] | null | undefined): MembershipRoom | null
-export declare const WEEK: readonly { day: number; short: string; long: string }[]
-export declare function clock(minutes: number): string
-export declare function memberHoursWeek(room: MembershipRoom | null | undefined, producerTierIds?: string[]): {
-  days: WeekDay[]
-  axis: Span | null
-  hasEvenings: boolean
-  hasWeekends: boolean
-}
-export declare function planDisplayName(plan: MembershipPlan | null | undefined): string
-export declare function termLabel(months: number): string
+export declare function showsFounding(plans: MembershipPlan[] | null | undefined, founding: Partial<FoundingInfo> | null | undefined): boolean
 export declare function planSlug(plan: MembershipPlan | null | undefined): string
-export declare function planTerms(plans: MembershipPlan[] | null | undefined, track: Track): number[]
-export declare function pickTerm(plans: MembershipPlan[] | null | undefined, track: Track, requested: string | number | null | undefined): number
-export declare function heroPlanKey(plans: MembershipPlan[] | null | undefined, track: Track, founding?: Partial<FoundingInfo> | null): string | null
-export declare function planValue(plan: MembershipPlan | null | undefined): { perHour: number | null; credit: number | null }
-export declare const DEFAULT_CREDIT_BACK_LINE: string
-export declare function creditBackLine(template: string | null | undefined, credit: number | null | undefined): string
+export declare function planSlugs(plans: MembershipPlan[] | null | undefined): Map<string, string>
+export declare function heroPlanKey(plans: MembershipPlan[] | null | undefined, founding?: Partial<FoundingInfo> | null): string | null
+export declare function meterMonths(plans: MembershipPlan[] | null | undefined): number
 export declare function foundingSummary(
   note: string | null | undefined,
   remaining: number | null,
   cap: number,
 ): { show: boolean; label: string; count: string; taken: number | null; cap: number }
-export declare function isPrepaid(plan: MembershipPlan | null | undefined): boolean
-export declare function foundingOpenFor(plan: MembershipPlan | null | undefined, founding: Partial<FoundingInfo> | null | undefined): boolean
-export declare function trackFoundingOpen(plans: MembershipPlan[] | null | undefined, track: Track, founding: Partial<FoundingInfo> | null | undefined): boolean
-export declare function trackShowsFounding(plans: MembershipPlan[] | null | undefined, track: Track, founding: Partial<FoundingInfo> | null | undefined): boolean
 export declare function roomsPhrase(names: string[] | null | undefined): string
 export declare function rollingCounterpart(plan: MembershipPlan | null | undefined, plans: MembershipPlan[] | null | undefined): MembershipPlan | null
-export declare function djCardModel(
+export declare function planCardModel(
   plan: MembershipPlan | null | undefined,
   opts?: { plans?: MembershipPlan[] | null; rooms?: MembershipRoom[] | null; founding?: Partial<FoundingInfo> | null },
-): DjCardModel | null
+): PlanCardModel | null

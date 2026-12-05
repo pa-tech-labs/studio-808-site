@@ -80,16 +80,6 @@
 .pc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 18px; }
 .pc-hero .pc-head { padding-right: 96px; }
 .pc-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--pc-cream); }
-.pc-term {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--pc-muted);
-  border: 1px solid rgba(240, 237, 232, 0.16);
-  border-radius: 999px;
-  padding: 5px 10px;
-}
-
 /* ── Price block: the number people compare leads ────────────────────── */
 
 .pc-price { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
@@ -97,10 +87,6 @@
 .pc-hero .pc-amount { font-size: 60px; }
 .pc-per { font-size: 15px; color: var(--pc-muted); }
 .pc-was { font-size: 15px; color: var(--pc-muted); text-decoration: line-through; }
-.pc-value { margin: 12px 0 0; display: grid; gap: 3px; font-size: 15px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.pc-rate { color: var(--pc-cream); }
-.pc-rate span { font-weight: 400; color: var(--pc-muted); }
-.pc-save { color: var(--pc-coral-text); }
 
 /* ── Perks ───────────────────────────────────────────────────────────── */
 
@@ -189,58 +175,8 @@
 .pc-founding-bar > span > span { display: block; height: 100%; background: var(--pc-coral); transform: scaleX(0); transform-origin: left center; transition: transform 600ms var(--pc-ease); transition-delay: calc(var(--i, 0) * 80ms + 150ms); }
 .pc-founding-in .pc-founding-bar .pc-taken > span { transform: scaleX(1); }
 
-/* ── Term toggle: 3-month / 6-month ──────────────────────────────────── */
-
-.pc-termbar { display: flex; justify-content: center; margin: 0 0 28px; }
-.pc-toggle {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  padding: 4px;
-  border: 1px solid rgba(240, 237, 232, 0.14);
-  border-radius: 999px;
-  background: var(--pc-surface);
-}
-.pc-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / var(--n, 2));
-  border-radius: 999px;
-  background: var(--pc-cream);
-  transform: translateX(calc(var(--at, 0) * 100%));
-  transition: transform 260ms var(--pc-ease);
-}
-.pc-toggle button {
-  position: relative;
-  z-index: 1;
-  min-width: 112px;
-  padding: 11px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  font-family: var(--pc-body);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--pc-muted);
-  cursor: pointer;
-  transition: color 200ms ease;
-}
-.pc-toggle button[aria-pressed='true'] { color: #0d0d0d; }
-
 /* ── Grid and crossfades ─────────────────────────────────────────────── */
 
-.pc-stack { display: grid; }
-.pc-pane {
-  grid-area: 1 / 1;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 240ms ease, visibility 0s linear 240ms;
-}
-.pc-pane-on { opacity: 1; visibility: visible; transition: opacity 240ms ease, visibility 0s; }
 .pc-fade { animation: pc-fade 240ms ease both; }
 @keyframes pc-fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -250,21 +186,6 @@
 .pc-footnote p { margin: 0; }
 .pc-footnote p + p { margin-top: 6px; }
 
-/* Phones: the toggle rides under the fixed 72px nav while the plans are on screen. */
-@media (max-width: 639px) {
-  .pc-termbar-sticky {
-    position: sticky;
-    top: 72px;
-    z-index: 5;
-    margin: 0 -16px 20px;
-    padding: 10px 16px;
-    background: rgba(13, 13, 13, 0.88);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--pc-border);
-  }
-  .pc-toggle { width: 100%; }
-}
 @media (min-width: 640px) {
   .pc-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
   .pc-card { padding: 32px 28px 26px; }
@@ -276,7 +197,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pc-card, .pc-join::before, .pc-thumb, .pc-toggle button, .pc-pane, .pc-pane-on, .pc-founding-bar > span > span { transition: none; }
+  .pc-card, .pc-join::before, .pc-founding-bar > span > span { transition: none; }
   .pc-fade { animation: none; }
   /* No hover lift; the hero keeps its resting raise, which is layout, not motion. */
   .pc-card:hover { transform: none; }
@@ -287,7 +208,7 @@
 
 .pc-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* ── DJ plans: a set of up to three, rolling first, then terms by length ──
+/* ── Plans: a set of up to three, rolling first, then terms by length ──
  *
  * Each card opens with a term meter: one segment per month of the longest
  * term on offer, filled for the months the plan covers. The rolling plan

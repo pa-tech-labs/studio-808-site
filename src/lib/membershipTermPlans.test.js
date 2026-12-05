@@ -8,28 +8,27 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cueFixture, fixtureFetch } from './cueFixtures.js'
 import {
-  djCardModel, fetchCueMembership, formatPounds, foundingPriceFor, heroPlanKey, mapCueRooms, mapCueTiers, mapSanityTiers,
-  mergePlans, parseFoundingStatus, planTerms, plansForTrack, priceFromLabel, roomsPhrase, trackShowsFounding,
+  fetchCueMembership, formatPounds, foundingPriceFor, heroPlanKey, mapCueRooms, mapCueTiers, mapSanityTiers,
+  mergePlans, parseFoundingStatus, planCardModel, planSlug, roomsPhrase, showsFounding, sortPlans,
 } from './membershipPlans.js'
 import { membershipPageContent } from './membershipPageContent.js'
 
 function load(name) {
   const fx = cueFixture(name)
   return {
-    plans: mergePlans(mapCueTiers(fx.tiers), mapSanityTiers(membershipPageContent.tiers), mapCueRooms(fx.tiers)).plans,
+    plans: mergePlans(mapCueTiers(fx.tiers), mapSanityTiers(membershipPageContent.tiers)).plans,
     rooms: mapCueRooms(fx.tiers),
     founding: parseFoundingStatus(fx.founding),
     body: fx.tiers,
   }
 }
-const card = (fx, key) => djCardModel(fx.plans.find(p => p.key === key), fx)
+const card = (fx, key) => planCardModel(fx.plans.find(p => p.key === key), fx)
 
 // ── Rolling plus two term plans, founding closed ─────────────────────────────
 
-test('term plans, founding closed: the DJ tab shows rolling first, then the terms by length', () => {
+test('term plans, founding closed: rolling first, then the terms by length, and no producer plans', () => {
   const fx = load('term-plans')
-  assert.deepEqual(plansForTrack(fx.plans, 'dj').map(p => p.key), ['dj-rolling', 'dj-3m', 'dj-6m'])
-  assert.deepEqual(planTerms(fx.plans, 'dj'), [0], 'term plans never add a term toggle to the DJ tab')
+  assert.deepEqual(sortPlans(fx.plans).map(p => p.key), ['dj-rolling', 'dj-3m', 'dj-6m'])
 })
 
 test('term plans, founding closed: the rolling card', () => {
@@ -64,21 +63,16 @@ test('term plans, founding closed: the 6-month card', () => {
   assert.equal(m.termMonths, 6)
 })
 
-test('term plans, founding closed: Best value is the lowest per-month cost, and the selector reads from it', () => {
+test('term plans, founding closed: Best value is the lowest per-month cost', () => {
   const fx = load('term-plans')
-  assert.equal(heroPlanKey(fx.plans, 'dj', fx.founding), 'dj-6m')
-  assert.equal(priceFromLabel(fx.plans, 'dj'), 'from £22/mo')
-  assert.equal(priceFromLabel(fx.plans, 'producer'), 'from £100/mo')
+  assert.equal(heroPlanKey(fx.plans, fx.founding), 'dj-6m')
 })
 
-test('term plans, founding closed: nothing founding on either tab', () => {
+test('term plans, founding closed: nothing founding', () => {
   const fx = load('term-plans')
   assert.equal(fx.body.founding_offer_open, false)
-  assert.equal(trackShowsFounding(fx.plans, 'dj', fx.founding), false)
-  assert.equal(trackShowsFounding(fx.plans, 'producer', fx.founding), false)
+  assert.equal(showsFounding(fx.plans, fx.founding), false)
   for (const p of fx.plans) assert.equal(foundingPriceFor(p, fx.founding), null, p.name)
-  // The Sanity tiers still carry founding prices; a closed offer ignores them.
-  assert.equal(fx.plans.find(p => p.key === 'dj-rolling').foundingPrice, 20)
 })
 
 test('a plan whose offer is closed shows no founding price while another plan\'s is open', () => {
@@ -92,23 +86,46 @@ test('a plan whose offer is closed shows no founding price while another plan\'s
 
 test('founding open: founding prices, the founding line, and Best value on the entry plan, as today', () => {
   const fx = load('founding-open')
-  assert.deepEqual(plansForTrack(fx.plans, 'dj').map(p => p.key), ['dj-rolling', 'dj-resident'])
-  assert.equal(trackShowsFounding(fx.plans, 'dj', fx.founding), true)
-  assert.equal(trackShowsFounding(fx.plans, 'producer', fx.founding), true)
-  assert.equal(heroPlanKey(fx.plans, 'dj', fx.founding), 'dj-rolling')
+  assert.deepEqual(sortPlans(fx.plans).map(p => p.key), ['dj-rolling', 'dj-resident'])
+  assert.equal(showsFounding(fx.plans, fx.founding), true)
+  assert.equal(heroPlanKey(fx.plans, fx.founding), 'dj-rolling')
   const m = card(fx, 'dj-rolling')
   assert.deepEqual(m.headline, { amount: '£20', unit: '/mo' })
   assert.equal(m.was, '£25')
   assert.equal(m.terms, '', 'the founding terms in the footnote cover a founding card')
   assert.equal(foundingPriceFor(fx.plans.find(p => p.key === 'dj-resident'), fx.founding), 45)
-  assert.equal(priceFromLabel(fx.plans, 'dj'), 'from £25/mo')
 })
 
 test('founding open on the rolling plan: term plans never take a founding price, and the saving is against what monthly costs', () => {
   const fx = load('term-plans-founding-open')
   assert.equal(foundingPriceFor(fx.plans.find(p => p.key === 'dj-6m'), fx.founding), null)
-  assert.equal(heroPlanKey(fx.plans, 'dj', fx.founding), 'dj-rolling', '£20 founding beats £22 a month')
+  assert.equal(heroPlanKey(fx.plans, fx.founding), 'dj-rolling', '£20 founding beats £22 a month')
   assert.equal(card(fx, 'dj-6m').saving, '', '6 x £20 is less than £132, so no saving to claim')
+})
+
+// ── The Cue rename: "808 DJ" becomes "808 Member", same ids ─────────────────
+
+test('renamed in Cue: same order, anchors, Best value and card lines, only the names change', () => {
+  const before = load('term-plans')
+  const after = load('renamed')
+  const view = fx => sortPlans(fx.plans).map(p => {
+    const { perks, ...m } = card(fx, p.key)
+    return { key: p.key, slug: planSlug(p), m, perks: perks.length }
+  })
+  assert.deepEqual(view(after), view(before))
+  assert.equal(heroPlanKey(after.plans, after.founding), heroPlanKey(before.plans, before.founding))
+  assert.deepEqual(sortPlans(after.plans).map(p => p.name), ['808 Member', '808 Member - 3 Months', '808 Member - 6 Months'], 'names exactly as Cue returns them')
+})
+
+test('renamed in Cue with founding open: the founding price follows the tier id, not the name', () => {
+  for (const name of ['founding-open', 'term-plans-founding-open', 'renamed-founding-open']) {
+    const fx = load(name)
+    assert.equal(foundingPriceFor(fx.plans.find(p => p.key === 'dj-rolling'), fx.founding), 20, name)
+    assert.equal(showsFounding(fx.plans, fx.founding), true, name)
+  }
+  // The fixture's name-keyed `prices` holds a nonsense £0.01: never read.
+  const fx = load('renamed-founding-open')
+  assert.deepEqual(card(fx, 'dj-rolling').headline, { amount: '£20', unit: '/mo' })
 })
 
 // ── On sale or not ───────────────────────────────────────────────────────────
@@ -117,7 +134,7 @@ test('a plan off sale in Cue is not rendered: Cue leaves it out, and nothing els
   const fx = cueFixture('term-plans')
   const offSale = { ...fx.tiers, tiers: fx.tiers.tiers.filter(t => t.id !== 'dj-3m') }
   const plans = mapCueTiers(offSale)
-  assert.deepEqual(plansForTrack(plans, 'dj').map(p => p.key), ['dj-rolling', 'dj-6m'])
+  assert.deepEqual(sortPlans(plans).map(p => p.key), ['dj-rolling', 'dj-6m'])
   assert.ok(!plans.some(p => p.key === 'dj-resident'), '808 Resident is off sale in this fixture, so absent')
 })
 
@@ -135,7 +152,7 @@ test('a prepaid plan is read from its term price, whatever monthly_price holds',
   ] })
   assert.equal(p.termPrice, 132.5)
   assert.equal(p.monthlyPrice, 22.08)
-  const m = djCardModel(p, { plans: [p] })
+  const m = planCardModel(p, { plans: [p] })
   assert.deepEqual(m.headline, { amount: '£132.50', unit: 'for 6 months' })
   assert.equal(m.subline, '£22.08 a month, paid upfront')
 })
@@ -145,11 +162,13 @@ test('a prepaid plan is read from its term price, whatever monthly_price holds',
 test('Cue down: the Sanity plans show, with nothing founding even though they store founding prices', async () => {
   const cue = await fetchCueMembership({ fetchImpl: fixtureFetch('cue-down') })
   assert.deepEqual(cue.plans, [])
-  const merged = mergePlans(cue.plans, mapSanityTiers(membershipPageContent.tiers), cue.rooms)
+  const merged = mergePlans(cue.plans, mapSanityTiers(membershipPageContent.tiers))
   assert.equal(merged.source, 'sanity')
+  assert.deepEqual(sortPlans(merged.plans).map(p => [p.name, planSlug(p)]), [
+    ['808 Member', 'plan-monthly'], ['808 Member - 3 Months', 'plan-3-months'], ['808 Member - 6 Months', 'plan-6-months'],
+  ])
   const live = parseFoundingStatus(cueFixture('founding-open').founding)
-  assert.equal(trackShowsFounding(merged.plans, 'dj', live), false)
-  assert.equal(trackShowsFounding(merged.plans, 'producer', live), false)
+  assert.equal(showsFounding(merged.plans, live), false)
   for (const p of merged.plans) assert.equal(foundingPriceFor(p, live), null, p.name)
 })
 
@@ -170,14 +189,14 @@ test('roomsPhrase', () => {
 
 // ── Discount shown once ──────────────────────────────────────────────────────
 
-test('a DJ card shows the discount once when Cue also lists it as a perk', () => {
+test('a card shows the discount once when Cue also lists it as a perk', () => {
   const [p] = mapCueTiers({ tiers: [
     { id: 't6', name: '808 DJ - 6 Months', membership_type: 'dj', monthly_price: 0, billing_model: 'prepaid_term', term_months: 6, term_price_pence: 13200, monthly_credit_pence: 2500,
       member_discount_percent: 15, member_discount_room_ids: ['s1', 's2', 's3'],
       perks: ['£25.00 booking credit every month of your term.', '15% off every booking in Studios 1, 2 and 3', 'Access to members-only DJ hours'] },
   ] })
   const rooms = [{ id: 's1', name: 'Studio 1' }, { id: 's2', name: 'Studio 2' }, { id: 's3', name: 'Studio 3' }]
-  const m = djCardModel(p, { plans: [p], rooms })
+  const m = planCardModel(p, { plans: [p], rooms })
   assert.equal(m.discount, '15% off every booking in Studios 1, 2 and 3')
   assert.deepEqual(m.perks, ['Access to members-only DJ hours'])
 })
@@ -187,5 +206,5 @@ test('a perk with a different percentage off still shows', () => {
     { id: 't', name: 'DJ', membership_type: 'dj', monthly_price: 25, member_discount_percent: 10, member_discount_room_ids: [],
       perks: ['20% off merch', 'Members-only hours'] },
   ] })
-  assert.deepEqual(djCardModel(p, { plans: [p] }).perks, ['20% off merch', 'Members-only hours'])
+  assert.deepEqual(planCardModel(p, { plans: [p] }).perks, ['20% off merch', 'Members-only hours'])
 })

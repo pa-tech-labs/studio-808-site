@@ -127,7 +127,7 @@ export function StickyBook({ rooms }: { rooms: StickyRoom[] }) {
  * and minimum alone, from the Sanity rate the page passes as `from`.
  *
  * `note` is a line under the minimum ("Includes in-house engineer").
- * `members` adds the DJ member rates: "DJ members from £Y/hr" under the
+ * `members` adds the member rates: "Members from £Y/hr" under the
  * headline, each row's member rate (row.member) beside its public rate, and
  * the plan's discount as a line above the members-only hours.
  */
@@ -181,7 +181,7 @@ export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null
       )}
       {membersOnly && (
         <div className="rp-members">
-          <span><strong>{membersOnly.when}</strong>{membersOnly.who ?? 'Producer members only'}</span>
+          <span><strong>{membersOnly.when}</strong>{membersOnly.who ?? 'Members only'}</span>
           <Link to={membersOnly.href}>See membership</Link>
         </div>
       )}

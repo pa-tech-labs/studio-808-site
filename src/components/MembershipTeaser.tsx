@@ -1,31 +1,28 @@
-// Short membership section for a studio page: heading, one-line intro, three
-// perks and a link to /membership on one side; the founding line and the
-// track's "Best value" plan card (the same card as /membership) on the other.
+// Short membership section for the DJ Studios page: heading, one-line intro,
+// three perks and a link to /membership on one side; the founding line and
+// the "Best value" plan card (the same card as /membership) on the other.
 // Copy and plans come from the same sources as /membership
 // (useMembershipData); the choices live in lib/membershipTeaser.js.
 
 import { Link } from 'react-router-dom'
 import Headline from './Headline'
-import { DjPlanCard, FoundingLine, PlanCard, PlanFootnote } from './PlanCards'
+import { FoundingLine, PlanCard, PlanFootnote } from './PlanCards'
 import { useFoundingStatus } from '../hooks/useFoundingStatus'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { teaserModel } from '../lib/membershipTeaser.js'
-import { creditBackLine, djCardModel, fillTerms, foundingPriceFor, isPrepaid, planValue, type Track } from '../lib/membershipPlans.js'
+import { meterMonths, planCardModel } from '../lib/membershipPlans.js'
 import { BG, BORDER, F_BODY, MUTED, MUTED_LT, TEXT, btnSecondary, sectionLabel } from '../styles'
 
-export default function MembershipTeaser({ track }: { track: Track }) {
+export default function MembershipTeaser() {
   const { content, plans } = useMembershipData()
   const founding = useFoundingStatus()
 
   // Holds its space while the copy loads so the page does not jump.
   if (!content) return <section className="section" style={{ background: BG, borderBottom: `1px solid ${BORDER}`, minHeight: '480px' }} aria-busy="true" />
 
-  const m = teaserModel({ track, content, plans: plans?.plans, founding, minBookingHours: plans?.minBookingHours, source: plans?.source })
+  const m = teaserModel({ content, plans: plans?.plans, founding, minBookingHours: plans?.minBookingHours, source: plans?.source })
   const plan = plans?.plans.find(p => p.key === m.heroKey)
-  const value = plan ? planValue(plan) : null
   const live = m.livePrices
-  const foundingPrice = plan && live ? foundingPriceFor(plan, founding) : null
-  const isFounding = m.isFounding
 
   return (
     <section id="membership" className="section" style={{ background: BG, borderBottom: `1px solid ${BORDER}` }}>
@@ -45,59 +42,40 @@ export default function MembershipTeaser({ track }: { track: Track }) {
           </h2>
           {m.intro && <p style={{ fontFamily: F_BODY, fontSize: '17px', color: MUTED_LT, margin: 0, lineHeight: 1.6, maxWidth: '560px' }}>{m.intro}</p>}
 
-          {m.perks.length > 0 && (() => {
-            const List = m.perksAreSteps ? 'ol' : 'ul'
-            return (
-              <List className="mt-perks">
-                {m.perks.map((p, i) => (
-                  <li key={p.title}>
-                    <span className="pc-check mt-mark" aria-hidden="true">
-                      {m.perksAreSteps ? i + 1 : (
-                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
-                      )}
-                    </span>
-                    <span style={{ fontFamily: F_BODY, fontSize: '15px', lineHeight: 1.4 }}>
-                      <span style={{ display: 'block', fontWeight: 700, color: TEXT }}>{p.title}</span>
-                      {p.body && <span style={{ display: 'block', marginTop: '3px', color: MUTED, fontSize: '14px', lineHeight: 1.55 }}>{p.body}</span>}
-                    </span>
-                  </li>
-                ))}
-              </List>
-            )
-          })()}
+          {m.perks.length > 0 && (
+            <ul className="mt-perks">
+              {m.perks.map(p => (
+                <li key={p.title}>
+                  <span className="pc-check mt-mark" aria-hidden="true">
+                    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
+                  </span>
+                  <span style={{ fontFamily: F_BODY, fontSize: '15px', lineHeight: 1.4 }}>
+                    <span style={{ display: 'block', fontWeight: 700, color: TEXT }}>{p.title}</span>
+                    {p.body && <span style={{ display: 'block', marginTop: '3px', color: MUTED, fontSize: '14px', lineHeight: 1.55 }}>{p.body}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <Link to={m.seeHref} style={btnSecondary}>See all plans</Link>
         </div>
 
         <div className="mt-plan">
           {m.founding.show && <FoundingLine note={m.founding.note} remaining={m.founding.remaining} cap={m.founding.cap} />}
-          {plan && value && m.track === 'dj' ? (
-            <div className="pc-fade">
-              <DjPlanCard
-                plan={plan}
-                model={djCardModel(plan, { plans: plans?.plans, rooms: plans?.rooms, founding: live ? founding : null })!}
-                showPrice={live}
-                meterMonths={Math.max(1, ...(plans?.plans ?? []).filter(p => p.track === 'dj').map(p => (isPrepaid(p) ? p.termMonths ?? 1 : Math.max(1, p.commitmentMonths))))}
-                hero
-                heroLabel={m.bestValueLabel}
-                joinHref={m.joinHref}
-                joinLabel={m.planJoinLabel}
-              />
-              <PlanFootnote lines={[isFounding ? m.foundingTerms : '', m.creditLine]} />
-            </div>
-          ) : plan && value ? (
+          {plan ? (
             <div className="pc-fade">
               <PlanCard
                 plan={plan}
-                price={live ? foundingPrice ?? plan.monthlyPrice : null}
-                value={live ? value : { perHour: null, credit: null }}
-                creditLine={live ? creditBackLine(m.creditBackLine, value.credit) : ''}
+                model={planCardModel(plan, { plans: plans?.plans, rooms: plans?.rooms, founding: live ? founding : null })!}
+                showPrice={live}
+                meterMonths={meterMonths(plans?.plans)}
                 hero
                 heroLabel={m.bestValueLabel}
                 joinHref={m.joinHref}
                 joinLabel={m.planJoinLabel}
               />
-              <PlanFootnote lines={[fillTerms(isFounding ? m.foundingTerms : m.terms, plan), m.creditLine]} />
+              <PlanFootnote lines={[m.isFounding ? m.foundingTerms : '', m.creditLine]} />
             </div>
           ) : (
             <div className="pc-card" style={{ minHeight: '420px', pointerEvents: 'none' }} aria-busy="true" aria-label="Loading plans" />

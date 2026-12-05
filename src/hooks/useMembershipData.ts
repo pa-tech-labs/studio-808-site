@@ -4,8 +4,8 @@ import { membershipPageContent, type MembershipPageContent } from '../lib/member
 import { devCueFetch } from '../lib/cueFixtures.js'
 import { fetchCueMembership, mapSanityTiers, mergePlans, type MembershipPlan, type MembershipRoom } from '../lib/membershipPlans.js'
 
-// Membership copy and plans, shared by /membership and the studio pages'
-// membership teasers. One Sanity read and one Cue read per page load.
+// Membership copy and plans, shared by /membership, the DJ Studios page's
+// membership block and the room price cards. One Sanity read and one Cue read per page load.
 //
 // Copy: the Sanity "membershipPage" singleton, or the bundled copy when it
 // is missing or slow. The Sanity client retries failed requests with
@@ -13,8 +13,8 @@ import { fetchCueMembership, mapSanityTiers, mergePlans, type MembershipPlan, ty
 // cap the bundled copy is used and a late answer is ignored.
 //
 // Plans: Cue's live tiers merged with the singleton's tiers, falling back to
-// them (lib/membershipPlans.js). `rooms` is the tier rooms' public rate and
-// hours from the same Cue response, [] when Cue leaves them out.
+// them (lib/membershipPlans.js). `rooms` is the tier rooms' public rate,
+// bands and hours from the same Cue response, [] when Cue leaves them out.
 
 export type MembershipPlans = {
   plans: MembershipPlan[]
@@ -44,7 +44,7 @@ function load() {
     contentPromise = doc.then(d => (settledContent = d ?? membershipPageContent))
     plansPromise = Promise.all([doc, fetchCueMembership(devFetchOpts())]).then(([d, cue]) => {
       const stored = d?.tiers?.length ? d.tiers : membershipPageContent.tiers
-      const merged = mergePlans(cue.plans, mapSanityTiers(stored), cue.rooms)
+      const merged = mergePlans(cue.plans, mapSanityTiers(stored))
       if (import.meta.env.DEV && merged.source === 'sanity') console.info('[membership] Cue tiers unavailable, showing Sanity tiers')
       return (settledPlans = { ...merged, rooms: cue.rooms, minBookingHours: cue.minBookingHours })
     })

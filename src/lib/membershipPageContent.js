@@ -1,9 +1,12 @@
-// Copy for the /membership page, taken from Cue's live membership page
-// (book.studio-808.com/membership) and its DJ intro. Pure data in the shape
-// of the Sanity "membershipPage" singleton (schemaTypes/membershipPage.ts):
+// Copy for the /membership page. Pure data in the shape of the Sanity
+// "membershipPage" singleton (schemaTypes/membershipPage.ts):
 // seedMembershipPage.ts writes it to Sanity, and the page renders it as is
 // when the singleton is missing or unreachable, so the page never goes blank.
 // Once seeded, edit the copy in the studio, not here.
+//
+// Studio 808 has ONE membership, for DJs and producers. The membership's
+// copy sits under `dj`, the singleton's original field name (Cue's
+// membership_type for these plans); it is never shown.
 //
 // Headings mark their serif italic tail with *stars*, as elsewhere on the
 // site (components/Headline.tsx). Array items carry the _key Sanity needs.
@@ -12,29 +15,27 @@ const faq = (key, q, a) => ({ _key: key, _type: 'faqItem', q, a })
 const card = (key, title, body, icon) => ({ _key: key, _type: 'perkCard', title, body, ...(icon ? { icon } : {}) })
 const tier = (key, t) => ({ _key: key, _type: 'tier', ...t })
 
-const PRODUCER_INCLUDED = [
-  'Weekend Studio 4 access - producer members only',
-]
-const FILMED_SESSION = 'One professionally filmed session per year, shot and edited by us'
-
 export const membershipPageContent = {
   _id: 'membershipPage',
   _type: 'membershipPage',
 
-  seoTitle: 'Membership | Studio 808 Chelmsford',
+  seoTitle: 'Membership for DJs and Producers | Studio 808 Chelmsford',
   seoDescription:
-    'Studio 808 membership for DJs and producers in Chelmsford. Monthly booking credit or Studio 4 hours, member rates, late-night access and more.',
+    'One Studio 808 membership for DJs and producers in Chelmsford. Monthly booking credit, member rates in Studios 1, 2 and 3, members-only late-night hours and more.',
 
   eyebrow: 'Studio 808 Membership',
   heading: 'More than *studio time.*',
-  intro: 'Two memberships, one for DJs and one for producers. Pick the one that fits how you work.',
+  intro: 'One membership for DJs and producers, with member rates in Studios 1, 2 and 3.',
 
-  selector: { djLabel: "I'm a DJ", producerLabel: "I'm a producer" },
+  audiences: [
+    card('djs', 'For DJs', 'Studios 1 and 3, from the XDJ-AZ to CDJ-3000s and the DJM-A9.', 'disc'),
+    card('producers', 'For producers', 'Studio 2 for beats, sketches and ideas.', 'sliders'),
+  ],
 
   dj: {
     heading: 'Your creative space. *Every month.*',
     intro:
-      'Booking credit every month, spent at member rates across every room, plus members-only late-night hours.',
+      'Booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours. Whether you mix or make beats.',
     highlight: 'Member-only promos and discounts that non-members never get',
     stats: [],
     perksLabel: 'Member perks',
@@ -42,118 +43,65 @@ export const membershipPageContent = {
       card('events', 'Play at 808 events', 'Member-only slots to play our nights, to a real crowd.', 'mic'),
       card('featured', 'Get featured', 'Get the chance to be featured on our socials and YouTube channel, with your social posts reshared and collaborated on by the Studio 808 accounts.', 'megaphone'),
       card('discounts', 'Member-only discounts', 'Exclusive promos and discounts that non-members never get, on top of your member rates.', 'tag'),
+      card('studio-2', 'Make beats in Studio 2', 'Member rates in Studio 2 for beats, sketches and ideas. Bring your laptop and plug in.', 'sliders'),
     ],
-    planLabel: 'DJ Membership',
+    planLabel: 'Membership',
     planIntro: '',
-    foundingBadgeLabel: 'Founding offer - first 15 members only',
     foundingPriceNote: 'Founding price, locked for life',
     bestValueLabel: 'Best value',
-    compareLabel: 'Compare plans',
-    creditBackLine: '{credit} credit back every month, plus member rates and members-only hours',
-    creditLine: 'Booking credit every month, spent at member rates across every room, plus members-only late-night hours.',
+    creditLine: 'Booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours.',
     foundingTerms: 'Founding memberships: 3-month initial term, then monthly rolling. Standard memberships: monthly rolling, cancel anytime.',
-    standardTerms: 'Monthly rolling - cancel anytime.',
     joinLabel: 'Join Now',
     faqLabel: 'FAQ',
     faqHeading: 'Common *questions.*',
     faq: [
-      faq('each-month', 'What do I get each month?', 'Booking credit spent at member rates (each plan shows how much), member pricing on all rooms, members-only late-night hours, the chance to be featured on our socials and YouTube, and member event invites.'),
-      faq('rollover', 'Does unused credit roll over?', 'On monthly plans, no: whatever is left when your next payment renews your credit is gone. On prepaid plans it depends on the plan, and each plan says which.'),
-      faq('arrive', 'When does my credit arrive?', 'As soon as you join, then every month after that: the full amount each time, whatever day of the month you joined. Prepaid plans are paid once, and the credit still arrives monthly. It shows up in your dashboard within a minute or two.'),
-      faq('studios', 'Which studios can I use?', 'Member rates apply on every room. The DJ rooms are Studios 1, 2 and 3, on the full Pioneer setup.'),
-      faq('events', 'How do events and features work?', 'Members get first access to play at Studio 808 events, and can be featured on our socials and YouTube, with posts reshared - offered to members first.'),
-      faq('cancel', 'Can I cancel?', 'Monthly plans roll month to month, so you can cancel whenever you like. Prepaid plans are paid once for the whole term and end when it does. They never renew automatically, so there is nothing to cancel.'),
+      faq('each-month', 'What do I get each month?', 'Booking credit to spend at member rates (each plan shows how much), member rates in Studios 1, 2 and 3, members-only late-night hours, the chance to be featured on our socials and YouTube, and invites to member events.'),
+      faq('who', 'Is it for DJs or producers?', 'Both. It is one membership: DJs book Studios 1 and 3, producers book Studio 2 for beats, sketches and ideas, and every member can book all three at member rates.'),
+      faq('arrive', 'When does my credit arrive?', 'As soon as you join, then every month after that: the full amount each time, whatever day of the month you joined. Term plans are paid once, and the credit still arrives monthly. It shows up in your dashboard within a minute or two.'),
+      faq('rollover', 'Does unused credit roll over?', 'On the monthly plan, no: whatever is left when your next payment renews your credit is gone. On the term plans, unused credit rolls over until your term ends.'),
+      faq('rooms', 'Which rooms does it cover?', 'Studios 1, 2 and 3. Studio 4 is not part of the membership: it is booked separately with our in-house engineer, or room-only on request.'),
+      faq('cancel', 'Can I cancel?', 'The monthly plan rolls month to month, so you can cancel whenever you like. Term plans are paid once for the whole term and end when it does. They never renew automatically, so there is nothing to cancel.'),
     ],
     cta: {
       heading: 'Credit in your pocket, *every month.*',
       body: 'Your booking credit lands as soon as you join, and again every month of your membership.',
-      buttonLabel: 'Join the DJ Membership',
-    },
-  },
-
-  producer: {
-    heading: 'Your studio. *Every month.*',
-    intro: 'Stop paying day rates. Lock in Studio 4 with a fixed monthly plan and show up whenever inspiration hits.',
-    highlight: '',
-    stats: ['Studio 4 only'],
-    imageAlt: 'Studio 4 production room at Studio 808 Chelmsford',
-    perksLabel: 'How it works',
-    perks: [
-      card('pick', 'Pick your plan', 'Choose 8 or 16 hours a month, on a 3 or 6 month commitment.'),
-      card('code', 'Get your monthly code', 'A unique booking code lands via WhatsApp with each monthly payment, and covers you until your next renewal.'),
-      card('book', 'Book whenever', 'Use your code at checkout for Studio 4. Book sessions of {minHours} or more, any combination, until your hours are used.'),
-    ],
-    planLabel: 'Choose your plan',
-    planIntro: '3-month plans offer flexibility. 6-month plans cost less - commit longer, save more.',
-    foundingBadgeLabel: 'Founding producers - first 3 only',
-    foundingPriceNote: 'Founding price, locked for life',
-    bestValueLabel: 'Best value',
-    compareLabel: 'Compare plans',
-    creditLine: '',
-    foundingTerms: 'Hours reset monthly and never roll over. {months}-month minimum, then monthly rolling.',
-    standardTerms: 'Hours reset monthly and never roll over. {months}-month minimum, then monthly rolling.',
-    joinLabel: 'Join Now',
-    faqLabel: 'FAQ',
-    faqHeading: 'Common *questions.*',
-    faq: [
-      faq('unused', "What happens if I don't use all my hours?", "Your hours are valid for the calendar month. Unused hours don't roll over - so make sure you book them in."),
-      faq('cancel', 'Can I cancel my membership?', 'You can cancel any time after your minimum commitment period (3 or 6 months depending on your plan). Your membership stays active until the end of your current billing period.'),
-      faq('availability', 'Is Studio 4 always available to members?', 'Members get access to the standard booking calendar. We recommend booking early in the month to secure your preferred slots.'),
-      faq('studio4', 'What is Studio 4?', 'Studio 4 is our dedicated music production room - a fully equipped space for beatmaking, recording, and music production. Located on the first floor at Studio 808, Chelmsford.'),
-    ],
-    cta: {
-      heading: 'Ready to lock in your *studio time?*',
-      body: 'Your booking code lands via WhatsApp with each monthly payment, and covers you until your next renewal.',
-      buttonLabel: 'Join the Producer Membership',
+      buttonLabel: 'Join the membership',
     },
   },
 
   socials: {
-    showFor: ['dj'],
     eyebrow: 'Get seen',
     heading: 'Your set, *on our socials*',
     body: 'Members get featured across the Studio 808 socials and YouTube, with your own posts reshared and collaborated on.',
     imageAlt: 'A DJ on the decks at Studio 808',
   },
 
+  studio4Note: {
+    eyebrow: 'Studio 4',
+    heading: 'Recording with *an engineer?*',
+    body: 'Studio 4 is not part of the membership. It is booked separately with our in-house engineer, or room-only on request.',
+    linkLabel: 'See Studio 4',
+    imageAlt: 'Studio 4, the production room at Studio 808 Chelmsford',
+  },
+
   // Fallback plans, used only when Cue's tiers endpoint cannot be reached.
-  // "What's included" always comes from here for a Cue tier of the same name.
-  // Prices mirror Cue's membership_tiers rows as of 2026-09-28.
+  // Each names the Cue tier it stands in for by id (cueTierId), never by
+  // name. Prices mirror Cue's membership_tiers rows as of 2026-12-05.
   tiers: [
-    tier('808-dj', {
-      track: 'dj', name: '808 DJ', monthlyPrice: 25, foundingPrice: 20, monthlyCredit: 25, hoursPerMonth: 0, commitmentMonths: 0,
-      included: [
-        '£25.00 booking credit, renewed by every monthly payment, spent at member rates',
-        'Member pricing on all rooms',
-        'Members-only late-night hours',
-        'Featured on our socials and YouTube',
-        'Event invites',
-      ],
+    tier('member-monthly', {
+      cueTierId: 'e782a93d-8bee-45ed-a8d5-5769e3a73783',
+      name: '808 Member', monthlyPrice: 25, monthlyCredit: 25, commitmentMonths: 0,
+      included: ['Member rates in Studios 1, 2 and 3', 'Members-only late-night hours'],
     }),
-    tier('808-resident', {
-      track: 'dj', name: '808 Resident', monthlyPrice: 50, foundingPrice: 45, monthlyCredit: 50, hoursPerMonth: 0, commitmentMonths: 0,
-      included: [
-        '£50.00 booking credit, renewed by every monthly payment, spent at member rates',
-        'Everything in 808 DJ',
-        'Your posts reshared and collaborated on by the studio',
-        'First pick for features',
-      ],
+    tier('member-3-months', {
+      cueTierId: '512521f1-a67d-4cba-81a0-0c1a2e58fda0',
+      name: '808 Member - 3 Months', monthlyPrice: 25, monthlyCredit: 25, termMonths: 3, termPrice: 75, creditRollover: true,
+      included: ['10% off every booking in Studios 1, 2 and 3', 'Members-only late-night hours'],
     }),
-    tier('producer-8-3', {
-      track: 'producer', name: 'Producer Membership - 8hrs/mo (3 Month)', monthlyPrice: 160, hoursPerMonth: 8, commitmentMonths: 3,
-      included: ['8 hours a month in Studio 4 - the pro room', ...PRODUCER_INCLUDED],
-    }),
-    tier('producer-16-3', {
-      track: 'producer', name: 'Producer Membership - 16hrs/mo (3 Month)', monthlyPrice: 260, hoursPerMonth: 16, commitmentMonths: 3,
-      included: ['16 hours a month in Studio 4 - the pro room', ...PRODUCER_INCLUDED, FILMED_SESSION],
-    }),
-    tier('producer-8-6', {
-      track: 'producer', name: 'Producer Membership - 8hrs/mo (6 Month)', monthlyPrice: 100, hoursPerMonth: 8, commitmentMonths: 6,
-      included: ['8 hours a month in Studio 4 - the pro room', ...PRODUCER_INCLUDED],
-    }),
-    tier('producer-16-6', {
-      track: 'producer', name: 'Producer Membership - 16hrs/mo (6 Month)', monthlyPrice: 200, hoursPerMonth: 16, commitmentMonths: 6,
-      included: ['16 hours a month in Studio 4 - the pro room', ...PRODUCER_INCLUDED, FILMED_SESSION],
+    tier('member-6-months', {
+      cueTierId: 'ee2dda77-d87d-4920-b171-c7eae4e0350c',
+      name: '808 Member - 6 Months', monthlyPrice: 22, monthlyCredit: 25, termMonths: 6, termPrice: 132, creditRollover: true,
+      included: ['15% off every booking in Studios 1, 2 and 3', 'Members-only late-night hours'],
     }),
   ],
 }

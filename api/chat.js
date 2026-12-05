@@ -86,6 +86,14 @@ ABOUT STUDIO 808
 THE STUDIOS
 ${studioInfo}
 
+MEMBERSHIP
+- Studio 808 has one membership, for DJs and producers alike. There is no separate DJ or producer membership.
+- Members get booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours, member events and the chance to be featured on the Studio 808 socials.
+- DJs mostly use Studios 1 and 3. Producers use Studio 2 for beats, sketches and ideas.
+- There is a monthly rolling plan and prepaid term plans. The current plans and prices are on https://www.studio-808.com/membership, and people join at https://book.studio-808.com/membership.
+- Studio 4 is not part of the membership. It is booked separately with the in-house engineer, or room-only on request.
+- Do not quote membership prices or plan names: they change. Point people to the membership page for them.
+
 BOOKING PROCESS
 1. Go to https://book.studio-808.com
 2. Select a studio and choose date/time
