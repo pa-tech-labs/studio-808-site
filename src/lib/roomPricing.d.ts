@@ -21,3 +21,4 @@ export declare function hoursText(hours: number): string
 export declare function minimumText(hours: number | null | undefined): string
 export declare function fromPriceLine(bands: PriceBand[] | null | undefined, minHours: number | null | undefined): string
 export declare function fillMinHours(text: string | null | undefined, minHours: number | null | undefined): string
+export declare function memberWindowLine(memberHours: { day: number; start: string; end: string; type: string | null }[] | null | undefined, type: string): string

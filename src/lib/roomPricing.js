@@ -125,3 +125,24 @@ export function fillMinHours(text, minHours) {
     .replace(/sessions of \{minHours\} or more, any combination/g, 'sessions in any combination')
     .replace(/\s*\{minHours\}/g, '')
 }
+
+/**
+ * A room's members-only hours for one membership type, as one short line:
+ * "Every day, 02:00 to 04:00" when every gated day shares a window, else the
+ * windows joined ("Weekdays 02:00 to 04:00, Sat 01:00 to 05:00"). Empty when
+ * the room has no hours gated to that type. Studios 1 to 3 gate 02:00 to
+ * 04:00 to DJ members every night.
+ */
+export function memberWindowLine(memberHours, type) {
+  const byWindow = new Map()
+  for (const m of memberHours ?? []) {
+    if (m?.type !== type || !m.start || !m.end) continue
+    const k = `${m.start}-${m.end}`
+    if (!byWindow.has(k)) byWindow.set(k, { start: m.start, end: m.end, days: [] })
+    byWindow.get(k).days.push(m.day)
+  }
+  const windows = [...byWindow.values()]
+  if (windows.length === 0) return ''
+  if (windows.length === 1) return `${daysLabel(windows[0].days)}, ${windows[0].start} to ${windows[0].end}`
+  return windows.map(w => `${daysLabel(w.days)} ${w.start} to ${w.end}`).join(', ')
+}

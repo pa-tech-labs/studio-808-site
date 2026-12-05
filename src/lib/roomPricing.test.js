@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mapCueRooms, minBookingHoursOf } from './membershipPlans.js'
-import { daysLabel, fillMinHours, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
+import { daysLabel, fillMinHours, memberWindowLine, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
 
 // Studio 4 as Cue's tiers endpoint returns it (2026-10-04, after access-hub #548).
 const weekday = d => [
@@ -85,4 +85,16 @@ test('fillMinHours derives the minimum from Cue, and never shows a raw placehold
   assert.equal(fillMinHours(copy, null), 'Book sessions in any combination, until your hours are used.')
   assert.equal(fillMinHours('No placeholder here.', 2), 'No placeholder here.')
   assert.ok(!fillMinHours('At least {minHours}.', null).includes('{'))
+})
+
+test('memberWindowLine: Studios 1 to 3 gate 02:00 to 04:00 to DJ members every night', () => {
+  const nightly = [0, 1, 2, 3, 4, 5, 6].map(day => ({ day, start: '02:00', end: '04:00', type: 'dj', tierId: null }))
+  assert.equal(memberWindowLine(nightly, 'dj'), 'Every day, 02:00 to 04:00')
+  assert.equal(memberWindowLine(nightly, 'producer'), '')
+  assert.equal(memberWindowLine([], 'dj'), '')
+  const mixed = [
+    ...[1, 2, 3, 4, 5].map(day => ({ day, start: '02:00', end: '04:00', type: 'dj' })),
+    { day: 6, start: '01:00', end: '05:00', type: 'dj' },
+  ]
+  assert.equal(memberWindowLine(mixed, 'dj'), 'Weekdays 02:00 to 04:00, Sat 01:00 to 05:00')
 })

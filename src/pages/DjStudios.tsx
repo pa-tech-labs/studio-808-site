@@ -5,7 +5,11 @@ import StudioCarousel from '../components/StudioCarousel'
 import { BG, SURF, TEXT, MUTED, BORDER, F_BODY, sectionLabel } from '../styles'
 import MembershipTeaser from '../components/MembershipTeaser'
 import Reveal from '../components/Reveal'
-import { SpecGrid, StickyBook, StudioHero, type StickyRoom } from '../components/StudioParts'
+import { RoomPrices, SpecGrid, StickyBook, type StickyRoom } from '../components/StudioParts'
+import { useMembershipData } from '../hooks/useMembershipData'
+import { roomPricingFor } from '../hooks/useRoomPricing'
+import { formatPounds } from '../lib/membershipPlans.js'
+import { fromPrice, fromPriceLine, memberWindowLine, minimumText, priceRows, sharedDays } from '../lib/roomPricing.js'
 import { getStudios, formatPrice, sanityImageUrl, type SanityStudio } from '../lib/sanity'
 import { roomBookingUrl } from '../lib/roomBookingUrl.js'
 import { splitStudioName, studioKey } from '../lib/studioName.js'
@@ -18,7 +22,11 @@ interface StudioData {
   /** "Performer": the role, the hero's serif subline. */
   role: string
   images: string[]
+  /** Sanity's "£15/hr · 2hr min": shown only when Cue sends no price bands. */
   price: string
+  /** Sanity's hourlyRate and minimum: the fallbacks for Cue's bands and min_booking_hours. */
+  hourlyRate: number | null
+  minimumHours: number
   capacity: string
   desc: string
   equipment: string[]
@@ -41,6 +49,8 @@ const DEFAULT_STUDIOS: StudioData[] = [
     role: 'Performer',
     images: STATIC_IMAGES['01'],
     price: '£25/hr · 2hr min',
+    hourlyRate: 25,
+    minimumHours: 2,
     capacity: '8',
     desc: 'The most advanced standalone DJ setup available. The Pioneer AlphaTheta XDJ-AZ connects directly to Beatport Streaming, TIDAL and rekordbox cloud library: no laptop, no USB, just plug in and play. Ideal for DJs at any level who want a professional, self-contained practice environment.',
     equipment: [
@@ -61,6 +71,8 @@ const DEFAULT_STUDIOS: StudioData[] = [
     role: 'Creator',
     images: STATIC_IMAGES['02'],
     price: '£35/hr · 2hr min',
+    hourlyRate: 35,
+    minimumHours: 2,
     capacity: '4',
     desc: "Chelmsford's most versatile room. Studio 2 bridges the gap between DJing and music production. Use it for DJ practice, beat-making, recording vocals, or all three in the same session. Bring your laptop and connect seamlessly to the studio's interface and monitors.",
     equipment: [
@@ -83,6 +95,8 @@ const DEFAULT_STUDIOS: StudioData[] = [
     role: 'Pro DJ',
     images: STATIC_IMAGES['03'],
     price: '£35/hr · 2hr min',
+    hourlyRate: 35,
+    minimumHours: 2,
     capacity: '8',
     desc: "Essex's definitive club-standard DJ booth. The same setup you'll find in Fabric, Printworks and festival back-stages: CDJ-3000 multis, DJM-A9, Technics 1210s and a full RMX-1000 effects unit. Whether you're preparing for a gig, recording a mix or shooting content, Studio 3 has everything in one room.",
     equipment: [
@@ -117,6 +131,8 @@ function mapSanityStudio(s: SanityStudio): StudioData {
     role,
     images: allSanityImgs.length > 0 ? allSanityImgs : staticImgs,
     price: formatPrice(s),
+    hourlyRate: Number(s.hourlyRate) > 0 ? Number(s.hourlyRate) : null,
+    minimumHours: Number(s.minimumHours) > 0 ? Number(s.minimumHours) : 2,
     capacity: s.capacity,
     desc: s.description,
     equipment: s.equipment ?? [],
@@ -138,16 +154,37 @@ export default function DjStudios() {
       .catch(() => { /* use defaults */ })
   }, [])
 
+  // Prices from Cue's bands whenever Cue sends them (the tiers endpoint's
+  // rooms[].bands, the same source as Studio 4 and the home page cards);
+  // Sanity's hourlyRate only when it does not.
+  const { plans } = useMembershipData()
+  const rooms = useMemo(() => studios.map(s => {
+    const pricing = roomPricingFor(plans, s.room)
+    const rows = priceRows(pricing.bands)
+    const minHours = pricing.minBookingHours ?? s.minimumHours
+    const from = fromPrice(pricing.bands) ?? s.hourlyRate
+    return {
+      ...s,
+      rows,
+      from,
+      minHours,
+      priceLine: fromPriceLine(pricing.bands, minHours) || s.price,
+      membersWhen: memberWindowLine(pricing.room?.memberHours, 'dj'),
+    }
+  }), [studios, plans])
+
   const stickyRooms: StickyRoom[] = useMemo(
-    () => studios.map(s => ({ id: s.id, room: s.room, price: s.price, href: roomBookingUrl(s.cueRoomSlug) })),
-    [studios],
+    () => rooms.map(s => ({ id: s.id, room: s.room, price: s.priceLine, href: roomBookingUrl(s.cueRoomSlug) })),
+    [rooms],
   )
+  const lowest = rooms.reduce<number | null>((n, s) => (s.from != null && (n == null || s.from < n) ? s.from : n), null)
+  const fromText = lowest != null ? `From ${formatPounds(lowest)}/hr` : ''
 
   return (
     <>
       <SEO
-        title="DJ Studios Chelmsford | Studio 808 | From £25/hr"
-        description="Three professional DJ studios in Chelmsford from £25/hr. Pioneer CDJ-3000s, DJM-A9, XDJ-AZ, Technics 1210s. 2-hour minimum booking. Book online."
+        title={`DJ Studios Chelmsford | Studio 808${fromText ? ` | ${fromText}` : ''}`}
+        description={`Three professional DJ studios in Chelmsford${lowest != null ? ` from ${formatPounds(lowest)}/hr` : ''}. Pioneer CDJ-3000s, DJM-A9, XDJ-AZ, Technics 1210s. ${minimumText(rooms[0]?.minHours ?? 2)} booking. Book online.`}
         canonical="/dj-studio"
         image="/images/studios/studio3-prodj-1.jpg"
       />
@@ -161,11 +198,12 @@ export default function DjStudios() {
           hasOfferCatalog: {
             '@type': 'OfferCatalog',
             name: 'DJ Studios',
-            itemListElement: [
-              { '@type': 'Offer', name: 'Studio 1, Performer', price: '25', priceCurrency: 'GBP', unitText: 'per hour', description: 'Pioneer AlphaTheta XDJ-AZ standalone DJ setup. 2-hour minimum.' },
-              { '@type': 'Offer', name: 'Studio 2, Creator', price: '35', priceCurrency: 'GBP', unitText: 'per hour', description: 'Hybrid DJ/production room with Pioneer RX3, Yamaha HS8, Rode NT1. 2-hour minimum.' },
-              { '@type': 'Offer', name: 'Studio 3, Pro DJ', price: '35', priceCurrency: 'GBP', unitText: 'per hour', description: 'Club-standard booth with CDJ-3000s, DJM-A9, Technics 1210s, 4K camera. 2-hour minimum.' },
-            ],
+            itemListElement: rooms.map(s => ({
+              '@type': 'Offer',
+              name: [s.room, s.role].filter(Boolean).join(', '),
+              ...(s.from != null ? { price: String(s.from), priceCurrency: 'GBP', unitText: 'per hour' } : {}),
+              description: `${s.desc.split(/(?<=[.!?])\s/)[0]} ${minimumText(s.minHours)}.`,
+            })),
           },
         })}</script>
       </Helmet>
@@ -193,28 +231,43 @@ export default function DjStudios() {
         </div>
       </section>
 
-      {/* One room at a time: its hero, then its photos, story and kit. */}
-      {studios.map((s, idx) => (
-        <article key={s.id} id={s.id} style={{ borderBottom: `1px solid ${BORDER}`, background: idx % 2 === 1 ? SURF : BG }}>
-          <StudioHero
-            image={s.images[0] ?? ''}
-            imageAlt={`${s.room}, ${s.role}, DJ studio at Studio 808 Chelmsford`}
-            room={s.room}
-            role={s.role}
-            level={2}
-            meta={<>
-              <span className="sh-price">{s.price}</span>
-              {s.capacity && <span>Up to {s.capacity} people</span>}
-            </>}
-          />
-          <div className="section" style={{ paddingTop: '56px' }}>
-            <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '56px', alignItems: 'start' }}>
+      {/* One room at a time, laid out like Studio 4's details: a compact
+          text header, then photos beside the price card, then the story,
+          kit and Book button. No photo hero. */}
+      {rooms.map((s, idx) => (
+        <article key={s.id} id={s.id} className="section dj-room" style={{ borderBottom: `1px solid ${BORDER}`, background: idx % 2 === 1 ? SURF : BG }}>
+          <div className="dj-room-inner">
+            <Reveal as="header" className="rh">
+              <h2 className="rh-title">{s.room}</h2>
+              {s.role && <p className="rh-role s8-subline">{s.role}</p>}
+              <p className="rh-meta">
+                {[s.capacity && `Up to ${s.capacity} people`, minimumText(s.minHours)].filter(Boolean).join(' · ')}
+              </p>
+            </Reveal>
+
+            <div className="dj-cols">
               <Reveal>
-                <StudioCarousel images={s.images.length > 1 ? s.images.slice(1) : s.images} alt={`${s.room}, ${s.role}, DJ studio at Studio 808, Chelmsford`} />
+                <StudioCarousel images={s.images} alt={`${s.room}, ${s.role}, DJ studio at Studio 808, Chelmsford`} />
               </Reveal>
               <div>
-                <Reveal as="p" style={{ fontFamily: F_BODY, fontSize: '16px', color: 'rgba(240,237,232,0.78)', lineHeight: 1.7, margin: '0 0 32px' }}>{s.desc}</Reveal>
-                <SpecGrid items={s.equipment} />
+                {s.from != null ? (
+                  <RoomPrices
+                    rows={s.rows}
+                    from={s.from}
+                    days={sharedDays(s.rows)}
+                    minimum={minimumText(s.minHours)}
+                    level={3}
+                    membersOnly={s.membersWhen ? { when: s.membersWhen, who: 'DJ members only', href: '/membership?type=dj' } : null}
+                  />
+                ) : (
+                  <p className="rh-meta" style={{ margin: 0 }}>{s.price}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="dj-cols dj-detail">
+              <div>
+                <Reveal as="p" style={{ fontFamily: F_BODY, fontSize: '16px', color: 'rgba(240,237,232,0.78)', lineHeight: 1.7, margin: '0 0 28px', maxWidth: '62ch' }}>{s.desc}</Reveal>
                 {s.note && (
                   <div style={{ background: 'rgba(232,53,90,0.07)', border: '1px solid rgba(232,53,90,0.22)', borderRadius: '12px', padding: '12px 16px', marginBottom: '28px' }}>
                     <p style={{ fontFamily: F_BODY, fontSize: '14px', color: 'rgba(240,237,232,0.82)', margin: 0, lineHeight: 1.55 }}>{s.note}</p>
@@ -223,6 +276,9 @@ export default function DjStudios() {
                 <a href={roomBookingUrl(s.cueRoomSlug)} className="s8-btn">
                   Book {s.room}
                 </a>
+              </div>
+              <div>
+                <SpecGrid items={s.equipment} />
               </div>
             </div>
           </div>

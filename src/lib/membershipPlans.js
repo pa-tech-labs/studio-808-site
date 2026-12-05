@@ -610,6 +610,12 @@ export function rollingCounterpart(plan, plans) {
     ?? rolling.reduce((a, b) => (b.monthlyPrice < a.monthlyPrice ? b : a))
 }
 
+/** True for a perk line like "15% off every booking..." with this percentage. */
+function isSameDiscount(line, percent) {
+  const m = String(line ?? '').match(/(\d+(?:\.\d+)?)\s*%\s*off\b/i)
+  return m != null && Number(m[1]) === Number(percent)
+}
+
 /**
  * Everything a DJ plan card says, from the plan's own data. `rooms` names the
  * discount rooms; `founding` decides the founding price. Prices in pounds.
@@ -619,7 +625,7 @@ export function rollingCounterpart(plan, plans) {
  *   subline   "£25 a month, paid upfront" on a prepaid plan
  *   credit    { amount: "£25 booking credit every month", note }
  *   discount  "10% off every booking in Studios 1, 2 and 3"
- *   perks     the plan's perks from Cue, minus its credit line (shown above)
+ *   perks     the plan's perks from Cue, minus its credit and discount lines (shown above)
  *   saving    "Save £18 against monthly over 6 months"
  *   terms     "Monthly rolling. Cancel anytime." or the prepaid terms
  *   termMonths  months the plan covers (1 for rolling), for the term meter
@@ -667,7 +673,10 @@ export function djCardModel(plan, { plans = [], rooms = [], founding = null } = 
     subline: prepaid ? `${formatPounds(plan.monthlyPrice)} a month, paid upfront` : '',
     credit,
     discount,
-    perks: plan.included.filter(line => !/credit/i.test(line)),
+    // Cue's perks often repeat the discount line built above from
+    // member_discount_percent ("15% off every booking in Studios 1, 2 and 3"),
+    // so a perk naming the same percentage off is dropped: it shows once.
+    perks: plan.included.filter(line => !/credit/i.test(line) && !(discount && isSameDiscount(line, plan.discountPercent))),
     saving,
     terms,
     termMonths: prepaid ? plan.termMonths : Math.max(1, plan.commitmentMonths),
