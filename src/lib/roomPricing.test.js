@@ -2,8 +2,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mapCueRooms, minBookingHoursOf } from './membershipPlans.js'
-import { daysLabel, fillMinHours, memberWindowLine, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
+import { mapCueRooms, mapMemberRates, minBookingHoursOf } from './membershipPlans.js'
+import { includedAddOn, STUDIO_4_ENGINEER_RATE } from '../config/includedAddOns.js'
+import { daysLabel, fillMinHours, memberPlanFor, memberWindowLine, roundPence, windowText, withIncludedRate, withMemberRates, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
 
 // Studio 4 as Cue's tiers endpoint returns it (2026-10-04, after access-hub #548).
 const weekday = d => [
@@ -37,15 +38,90 @@ test('minBookingHoursOf reads Cue\'s minimum, null when absent', () => {
   assert.equal(minBookingHoursOf({ min_booking_hours: 0 }), null)
 })
 
-test('priceRows: Studio 4\'s three weekday bands, cheapest first, Friday\'s late peak as a note', () => {
+test('priceRows: Studio 4\'s weekday bands, cheapest first, Friday\'s late peak on its own line', () => {
   const rows = priceRows(BANDS)
-  assert.deepEqual(rows.map(r => [r.label, r.price, r.start, r.end, r.days, r.notes]), [
-    ['Super Off-Peak', 37.5, '10:00', '14:00', 'Weekdays', []],
-    ['Off-Peak', 40, '14:00', '16:00', 'Weekdays', []],
-    ['Peak', 55, '16:00', '19:00', 'Weekdays', ['Fri to 21:00']],
+  assert.deepEqual(rows.map(r => [r.label, r.price, r.start, r.end, r.days]), [
+    ['Super Off-Peak', 37.5, '10:00', '14:00', 'Weekdays'],
+    ['Off-Peak', 40, '14:00', '16:00', 'Weekdays'],
+    ['Peak', 55, '16:00', '19:00', 'Weekdays'],
+  ])
+  assert.deepEqual(rows[2].windows, [
+    { days: 'Mon to Thu', start: '16:00', end: '19:00' },
+    { days: 'Fri', start: '16:00', end: '21:00' },
   ])
   assert.deepEqual(rows.map(r => Math.round(r.share * 9)), [4, 2, 3], 'shares of the 9-hour weekday')
-  assert.equal(sharedDays(rows), 'Weekdays')
+  assert.equal(sharedDays(rows), '', 'Peak runs two windows, so each row names its days')
+  assert.equal(sharedDays(rows.slice(0, 2)), 'Weekdays')
+})
+
+// Studio 1 as Cue's tiers endpoint returns it (2026-12-05): Peak runs
+// different hours on weekdays and weekends.
+const STUDIO_1 = mapCueRooms({ rooms: [{ id: 's1', name: 'Studio 1', bands: [0, 1, 2, 3, 4, 5, 6].flatMap(d => [
+  { day_of_week: d, start_time: '00:00', end_time: '02:00', label: 'Super Peak', price_per_hour: 20 },
+  ...(d === 0 || d === 6
+    ? [{ day_of_week: d, start_time: '08:00', end_time: '00:00', label: 'Peak', price_per_hour: 18.75 }]
+    : [
+        { day_of_week: d, start_time: '08:00', end_time: '14:00', label: 'Super Off-Peak', price_per_hour: 12.5 },
+        { day_of_week: d, start_time: '14:00', end_time: '16:00', label: 'Off-Peak', price_per_hour: 15 },
+        { day_of_week: d, start_time: '16:00', end_time: '00:00', label: 'Peak', price_per_hour: 18.75 },
+      ]),
+]) }] })[0].bands
+
+test('priceRows: one clean line per day group, never "(Weekends ...), Every day"', () => {
+  const rows = priceRows(STUDIO_1)
+  const text = rows.map(r => [r.label, r.windows.map(w => windowText(w)).join(' | ')])
+  assert.deepEqual(text, [
+    ['Super Off-Peak', 'Weekdays 08:00 to 14:00'],
+    ['Off-Peak', 'Weekdays 14:00 to 16:00'],
+    ['Peak', 'Weekdays 16:00 to 00:00 | Weekends 08:00 to 00:00'],
+    ['Super Peak', 'Every day 00:00 to 02:00'],
+  ])
+  assert.equal(windowText(rows[0].windows[0], 'Weekdays'), '08:00 to 14:00', 'days named once on the card')
+})
+
+test('priceRows joins a band Cue splits in two on the same day', () => {
+  const split = [1, 2].flatMap(d => [
+    { day: d, start: '16:00', end: '19:00', label: 'Peak', price: 55 },
+    { day: d, start: '19:00', end: '02:00', label: 'Peak', price: 55 },
+  ])
+  assert.deepEqual(priceRows(split)[0].windows, [{ days: 'Mon to Tue', start: '16:00', end: '02:00' }])
+})
+
+test('withIncludedRate prices Studio 4\'s engineer into every band', () => {
+  const rows = priceRows(withIncludedRate(BANDS, STUDIO_4_ENGINEER_RATE))
+  assert.deepEqual(rows.map(r => r.price), [82.5, 85, 100])
+  assert.equal(fromPriceLine(withIncludedRate(BANDS, includedAddOn('Studio 4').ratePerHour), 2), 'From £82.50/hr · 2hr min')
+  assert.equal(includedAddOn('studio 4 ').line, 'Includes in-house engineer')
+  assert.equal(includedAddOn('Studio 1'), null)
+  assert.deepEqual(withIncludedRate(BANDS, null), BANDS)
+})
+
+test('member rates: the cheapest DJ plan Cue prices the room for, rounded as Cue rounds', () => {
+  const memberRates = rate => [{ roomId: 's1', bands: STUDIO_1.map(b => ({ ...b, memberPrice: (b.price * (100 - rate)) / 100 })) }]
+  const plans = [
+    { key: 'rolling', track: 'dj', monthlyPrice: 25, memberRates: [] },
+    { key: '3m', track: 'dj', monthlyPrice: 25, discountPercent: 10, memberRates: memberRates(10) },
+    { key: '6m', track: 'dj', monthlyPrice: 22, discountPercent: 15, memberRates: memberRates(15) },
+    { key: 'prod', track: 'producer', monthlyPrice: 10, memberRates: memberRates(50) },
+  ]
+  const plan = memberPlanFor(plans, 's1', 'dj')
+  assert.equal(plan.key, '6m')
+  assert.equal(memberPlanFor(plans, 's4', 'dj'), null)
+  const rows = withMemberRates(priceRows(STUDIO_1), plan, 's1')
+  // 12.50 x 0.85 = 10.625 and 18.75 x 0.85 = 15.9375: Cue shows £10.63 and £15.94.
+  assert.deepEqual(rows.map(r => [r.label, r.price, r.member]), [
+    ['Super Off-Peak', 12.5, 10.63],
+    ['Off-Peak', 15, 12.75],
+    ['Peak', 18.75, 15.94],
+    ['Super Peak', 20, 17],
+  ])
+  assert.equal(roundPence(14.875), 14.88)
+})
+
+test('withMemberRates leaves rows without a lower member rate at null', () => {
+  const same = { key: 'x', track: 'dj', monthlyPrice: 20, memberRates: [{ roomId: 's1', bands: STUDIO_1.map(b => ({ ...b, memberPrice: b.price })) }] }
+  assert.ok(withMemberRates(priceRows(STUDIO_1), same, 's1').every(r => r.member === null))
+  assert.ok(withMemberRates(priceRows(STUDIO_1), null, 's1').every(r => r.member === null))
 })
 
 test('priceRows follows a price change in Cue, never a stored copy', () => {
@@ -97,4 +173,16 @@ test('memberWindowLine: Studios 1 to 3 gate 02:00 to 04:00 to DJ members every n
     { day: 6, start: '01:00', end: '05:00', type: 'dj' },
   ]
   assert.equal(memberWindowLine(mixed, 'dj'), 'Weekdays 02:00 to 04:00, Sat 01:00 to 05:00')
+})
+
+test('mapMemberRates reads Cue\'s member_rates and drops broken bands', () => {
+  const rates = mapMemberRates([
+    { room_id: 's1', bands: [
+      { day_of_week: 1, start_time: '08:00', end_time: '14:00', label: 'Super Off-Peak', price_per_hour: 12.5, member_price_per_hour: 10.625 },
+      { day_of_week: 1, start_time: null, end_time: '14:00', label: 'Broken', price_per_hour: 12.5, member_price_per_hour: 10 },
+    ] },
+    { room_id: '', bands: [] },
+  ])
+  assert.deepEqual(rates, [{ roomId: 's1', bands: [{ day: 1, start: '08:00', end: '14:00', label: 'Super Off-Peak', price: 12.5, memberPrice: 10.625 }] }])
+  assert.deepEqual(mapMemberRates(undefined), [])
 })

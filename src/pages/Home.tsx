@@ -9,6 +9,8 @@ import StudioFinderSection from '../components/StudioFinderSection'
 import { prefersReducedMotion } from '../hooks/useInView'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { fromPriceLine } from '../lib/roomPricing.js'
+import { roomPricingFor } from '../hooks/useRoomPricing'
+import { includedAddOn, STUDIO_4_ENGINEER_RATE } from '../config/includedAddOns.js'
 import { getSiteSettings, getStudios, formatPrice, sanityImageUrl, type SanityStudio } from '../lib/sanity'
 import { roomBookingUrl } from '../lib/roomBookingUrl.js'
 import { splitStudioName, studioKey } from '../lib/studioName.js'
@@ -101,8 +103,9 @@ const DEFAULT_STUDIOS: StudioCard[] = [
     name: 'Studio 4',
     sub: 'Production',
     image: '/images/studios/studio4-production-1.jpg',
-    price: '£55/hr · 2hr min',
-    desc: 'Focal SM9, Neve 1073, UA Apollo 8x, Neumann U87. Engineer available.',
+    // Last-resort copy (no Sanity, no Cue): the room's base rate with its engineer.
+    price: `£${40 + STUDIO_4_ENGINEER_RATE}/hr · 2hr min`,
+    desc: 'Focal SM9, Neve 1073, UA Apollo 8x, Neumann U87. In-house engineer included.',
     tags: ['Neve 1073', 'U87 Mic', 'Mix & Master'],
     href: '/main-production-studio',
     cueRoomSlug: 'studio-4',
@@ -123,7 +126,8 @@ function mapSanityCard(s: SanityStudio): StudioCard {
     name: room,
     sub: role,
     image: heroImg ?? STATIC_HERO[studioKey(s.studioNumber)] ?? '',
-    price: formatPrice(s),
+    // Sanity's rate with any included add-on (Studio 4's engineer), as Cue charges it.
+    price: formatPrice({ hourlyRate: Number(s.hourlyRate) + (includedAddOn(room)?.ratePerHour ?? 0), minimumHours: s.minimumHours }),
     desc: s.shortDescription ?? s.description ?? '',
     tags: s.tags ?? [],
     href: s.pageHref ?? (s.sortOrder <= 3 ? '/dj-studio' : '/main-production-studio'),
@@ -152,13 +156,13 @@ function useHashScroll() {
 
 export default function Home() {
   const [studios, setStudios] = useState<StudioCard[]>(DEFAULT_STUDIOS)
-  // A room Cue prices in bands (Studio 4) reads "From £37.50/hr · 2hr min"
-  // from Cue; every other card keeps its Sanity price.
+  // Every card reads "From £X/hr · 2hr min" from Cue's bands, the room's
+  // included add-on priced in (Studio 4: "From £82.50/hr", with its
+  // engineer); Sanity's price only when Cue sends no bands.
   const { plans } = useMembershipData()
   const cuePrice = (room: string) => {
-    if (plans?.source !== 'cue') return ''
-    const r = plans.rooms.find(x => x.name.trim().toLowerCase() === room.trim().toLowerCase())
-    return r ? fromPriceLine(r.bands, plans.minBookingHours) : ''
+    const pricing = roomPricingFor(plans, room)
+    return fromPriceLine(pricing.bands, pricing.minBookingHours)
   }
   const [marquee, setMarquee] = useState<string[]>(DEFAULT_MARQUEE)
   // The hero film holds still on its first frame under reduced motion.

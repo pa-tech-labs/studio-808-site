@@ -27,7 +27,13 @@ export interface MembershipPlan {
   planFamily?: string | null
   /** Cue's founding_offer_open: a new joiner can get the founding price now. */
   foundingOpen?: boolean
+  /** Cue's member_rates: per room, what a member on this plan pays per band. */
+  memberRates?: MemberRoomRates[]
 }
+
+export interface MemberBandRate { day: number; start: string; end: string; label: string; price: number; memberPrice: number }
+export interface MemberRoomRates { roomId: string; bands: MemberBandRate[] }
+export declare function mapMemberRates(list: unknown): MemberRoomRates[]
 
 /** A tier room from Cue: public rate, opening hours and gated rows. */
 export interface MembershipRoom {

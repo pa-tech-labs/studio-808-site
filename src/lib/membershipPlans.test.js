@@ -41,7 +41,7 @@ test('mapCueTiers maps fields and coerces numeric strings', () => {
     key: 'p8-6', track: 'producer', name: 'Producer Membership - 8hrs/mo (6 Month)',
     monthlyPrice: 100, hoursPerMonth: 8, commitmentMonths: 6, foundingPrice: null, monthlyCredit: null, included: [], roomId: null,
     billingModel: 'subscription', termMonths: null, termPrice: null, creditRollover: false, discountPercent: null, discountRoomIds: [],
-    planFamily: null, foundingOpen: false,
+    planFamily: null, foundingOpen: false, memberRates: [],
   })
   assert.deepEqual(mapCueTiers(CUE_BODY).find(x => x.key === 'dj').included, ['Cue perk for 808 DJ'])
 })

@@ -91,12 +91,40 @@ export function mapCueTiers(body) {
       discountPercent: toNumber(t.member_discount_percent) > 0 ? toNumber(t.member_discount_percent) : null,
       discountRoomIds: toNumber(t.member_discount_percent) > 0 ? cleanList(t.member_discount_room_ids) : [],
       planFamily: typeof t.plan_family === 'string' && t.plan_family.trim() ? t.plan_family.trim() : null,
+      // What a member on this plan pays per band, by room: Cue's member_rates,
+      // priced server-side by effectiveRate, the function checkout charges with.
+      memberRates: mapMemberRates(t.member_rates),
       // Whether a new joiner can get this plan's founding price right now.
       // Absent (a Cue that predates the flag) reads as closed.
       foundingOpen: t.founding_offer_open === true,
     })
   }
   return plans
+}
+
+/**
+ * Cue's member_rates on a tier (access-hub server/utils/membershipTierPayload.ts
+ * tierMemberRates): per discounted room, each public band with the rate a
+ * member on this plan pays, already combined by checkout's rule (the band's
+ * own member rate or the plan's percentage, whichever is lower). Unrounded,
+ * as Cue sends it. [] for a tier without them.
+ */
+export function mapMemberRates(list) {
+  const day = d => (Number.isInteger(toNumber(d)) && toNumber(d) >= 0 && toNumber(d) <= 6 ? toNumber(d) : null)
+  const time = t => (typeof t === 'string' && HHMM.test(t) ? t.slice(0, 5) : null)
+  return (Array.isArray(list) ? list : [])
+    .filter(r => r && typeof r.room_id === 'string' && r.room_id)
+    .map(r => ({
+      roomId: r.room_id,
+      bands: (Array.isArray(r.bands) ? r.bands : [])
+        .map(b => ({
+          day: day(b?.day_of_week), start: time(b?.start_time), end: time(b?.end_time),
+          label: typeof b?.label === 'string' ? b.label.trim() : '',
+          price: toNumber(b?.price_per_hour), memberPrice: toNumber(b?.member_price_per_hour),
+        }))
+        .filter(b => b.day != null && b.start && b.end && b.price > 0 && b.memberPrice > 0),
+    }))
+    .filter(r => r.bands.length > 0)
 }
 
 /**
