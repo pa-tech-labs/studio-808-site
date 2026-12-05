@@ -81,3 +81,22 @@
 @media (prefers-reduced-motion: reduce) {
   .rp-bar > span { transition: none; transform: none; }
 }
+
+/* ── DJ room sections (/dj-studio) ───────────────────────────────────────
+ * Studio 4's details layout with a text header in place of the photo hero:
+ * the room in DM Sans Bold, the role in the serif italic, then capacity and
+ * minimum. Photos beside the price card; story, Book and kit beneath. */
+
+.dj-room { scroll-margin-top: 72px; }
+.dj-room-inner { max-width: 1240px; margin: 0 auto; }
+.rh { margin: 0 0 40px; }
+.rh-title { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; font-weight: 700; font-size: clamp(40px, 6vw, 64px); line-height: 1; letter-spacing: -0.03em; color: #f0ede8; }
+.rh-role { margin: 6px 0 0; font-size: clamp(22px, 3vw, 30px); }
+.rh-meta { margin: 14px 0 0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; color: rgba(240,237,232,0.72); font-variant-numeric: tabular-nums; }
+.dj-cols { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: start; }
+.dj-detail { margin-top: 48px; padding-top: 40px; border-top: 1px solid rgba(240,237,232,0.08); }
+.dj-cols .rp-card { margin-bottom: 0; }
+@media (min-width: 900px) {
+  .rh { margin-bottom: 48px; }
+  .dj-cols { grid-template-columns: 1fr 1fr; gap: 56px; }
+}

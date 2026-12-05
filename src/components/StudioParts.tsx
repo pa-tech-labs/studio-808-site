@@ -3,7 +3,7 @@
 // bar on phones. Styles in StudioParts.css; motion reuses index.css
 // (.s8-zoom, .s8-seq, .rv via Reveal) and is off under reduced motion.
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Reveal from './Reveal'
 import { formatPounds } from '../lib/membershipPlans.js'
@@ -120,39 +120,47 @@ export function StickyBook({ rooms }: { rooms: StickyRoom[] }) {
 /**
  * A room's price list from Cue's bands: "From £37.50/hr", the shared days and
  * the minimum, one row per band (cheapest first, a bar for its share of the
- * day), and the members-only hours when there are any. Rendered only when Cue
- * sent bands; the page falls back to the Sanity price otherwise.
+ * day), and the members-only hours when there are any. Shared by
+ * /main-production-studio and the three rooms on /dj-studio. With no rows
+ * (Cue sent no bands) it is the headline and minimum alone, from the Sanity
+ * rate the page passes as `from`.
  */
-export function RoomPrices({ rows, from, days, minimum, membersOnly }: {
+export function RoomPrices({ rows, from, days, minimum, membersOnly, level = 2 }: {
   rows: PriceRow[]
   from: number
   days: string
   minimum: string
-  membersOnly: { when: string; href: string } | null
+  membersOnly: { when: string; who?: string; href: string } | null
+  /** 2 on a room's own page, 3 under a room's h2 on a page of rooms. */
+  level?: 2 | 3
 }) {
+  const titleId = useId()
+  const Heading = level === 3 ? 'h3' : 'h2'
   const sub = [days, minimum].filter(Boolean).join(' · ')
   return (
-    <section className="s8-card s8-static rp-card" aria-labelledby="rp-title">
-      <h2 id="rp-title" className="rp-head">Prices</h2>
+    <section className="s8-card s8-static rp-card" aria-labelledby={titleId}>
+      <Heading id={titleId} className="rp-head">Prices</Heading>
       <p className="rp-from">From {formatPounds(from)}<small>/hr</small></p>
       {sub && <p className="rp-sub">{sub}</p>}
-      <ul className="rp-rows">
-        {rows.map((r, i) => (
-          <Reveal key={`${r.label}-${r.price}`} as="li" index={i} className={`rp-row${i === 0 ? ' rp-cheapest' : ''}`}>
-            <span>
-              <span className="rp-label">{r.label}</span>
-              <span className="rp-time">
-                {r.start} to {r.end}{r.notes.length > 0 ? ` (${r.notes.join(', ')})` : ''}{days ? '' : `, ${r.days}`}
+      {rows.length > 0 && (
+        <ul className="rp-rows">
+          {rows.map((r, i) => (
+            <Reveal key={`${r.label}-${r.price}`} as="li" index={i} className={`rp-row${i === 0 ? ' rp-cheapest' : ''}`}>
+              <span>
+                <span className="rp-label">{r.label}</span>
+                <span className="rp-time">
+                  {r.start} to {r.end}{r.notes.length > 0 ? ` (${r.notes.join(', ')})` : ''}{days ? '' : `, ${r.days}`}
+                </span>
               </span>
-            </span>
-            <span className="rp-price">{formatPounds(r.price)}/hr</span>
-            <span className="rp-bar" aria-hidden="true"><span style={{ '--share': r.share } as CSSProperties} /></span>
-          </Reveal>
-        ))}
-      </ul>
+              <span className="rp-price">{formatPounds(r.price)}/hr</span>
+              <span className="rp-bar" aria-hidden="true"><span style={{ '--share': r.share } as CSSProperties} /></span>
+            </Reveal>
+          ))}
+        </ul>
+      )}
       {membersOnly && (
         <div className="rp-members">
-          <span><strong>{membersOnly.when}</strong>Producer members only</span>
+          <span><strong>{membersOnly.when}</strong>{membersOnly.who ?? 'Producer members only'}</span>
           <Link to={membersOnly.href}>See membership</Link>
         </div>
       )}

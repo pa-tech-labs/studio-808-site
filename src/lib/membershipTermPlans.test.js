@@ -167,3 +167,25 @@ test('roomsPhrase', () => {
   assert.equal(roomsPhrase(['Studio 4', 'The Loft']), 'Studio 4 and The Loft')
   assert.equal(roomsPhrase([]), '')
 })
+
+// ── Discount shown once ──────────────────────────────────────────────────────
+
+test('a DJ card shows the discount once when Cue also lists it as a perk', () => {
+  const [p] = mapCueTiers({ tiers: [
+    { id: 't6', name: '808 DJ - 6 Months', membership_type: 'dj', monthly_price: 0, billing_model: 'prepaid_term', term_months: 6, term_price_pence: 13200, monthly_credit_pence: 2500,
+      member_discount_percent: 15, member_discount_room_ids: ['s1', 's2', 's3'],
+      perks: ['£25.00 booking credit every month of your term.', '15% off every booking in Studios 1, 2 and 3', 'Access to members-only DJ hours'] },
+  ] })
+  const rooms = [{ id: 's1', name: 'Studio 1' }, { id: 's2', name: 'Studio 2' }, { id: 's3', name: 'Studio 3' }]
+  const m = djCardModel(p, { plans: [p], rooms })
+  assert.equal(m.discount, '15% off every booking in Studios 1, 2 and 3')
+  assert.deepEqual(m.perks, ['Access to members-only DJ hours'])
+})
+
+test('a perk with a different percentage off still shows', () => {
+  const [p] = mapCueTiers({ tiers: [
+    { id: 't', name: 'DJ', membership_type: 'dj', monthly_price: 25, member_discount_percent: 10, member_discount_room_ids: [],
+      perks: ['20% off merch', 'Members-only hours'] },
+  ] })
+  assert.deepEqual(djCardModel(p, { plans: [p] }).perks, ['20% off merch', 'Members-only hours'])
+})

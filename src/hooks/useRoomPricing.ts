@@ -4,7 +4,7 @@
 // until Cue answers, and stays empty when Cue sends none: callers then show
 // the Sanity price, so a price never comes from a stale copy when Cue has one.
 
-import { useMembershipData } from './useMembershipData'
+import { useMembershipData, type MembershipPlans } from './useMembershipData'
 import { memberHoursWeek, plansForTrack, type MembershipRoom, type PriceBand } from '../lib/membershipPlans.js'
 
 export type RoomPricing = {
@@ -17,8 +17,12 @@ export type RoomPricing = {
 
 const EMPTY: RoomPricing = { room: null, bands: [], minBookingHours: null, membersOnlyWhen: null }
 
-export function useRoomPricing(roomName: string | null | undefined): RoomPricing {
-  const { plans } = useMembershipData()
+/**
+ * A room's pricing from already-loaded plans: the pure part of the hook, so a
+ * page with several rooms (/dj-studio) reads them all from one
+ * useMembershipData without calling a hook in a loop.
+ */
+export function roomPricingFor(plans: MembershipPlans | undefined, roomName: string | null | undefined): RoomPricing {
   if (!plans || plans.source !== 'cue' || !roomName) return EMPTY
   const key = roomName.trim().toLowerCase()
   const room = plans.rooms.find(r => r.name.trim().toLowerCase() === key) ?? null
@@ -27,4 +31,9 @@ export function useRoomPricing(roomName: string | null | undefined): RoomPricing
   const membersOnlyWhen = week.hasEvenings && week.hasWeekends ? 'Evenings and weekends'
     : week.hasWeekends ? 'Weekends' : week.hasEvenings ? 'Evenings' : null
   return { room, bands: room.bands, minBookingHours: plans.minBookingHours, membersOnlyWhen }
+}
+
+export function useRoomPricing(roomName: string | null | undefined): RoomPricing {
+  const { plans } = useMembershipData()
+  return roomPricingFor(plans, roomName)
 }
