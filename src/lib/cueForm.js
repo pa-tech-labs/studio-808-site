@@ -12,6 +12,27 @@
 export const CUE_API = 'https://access-hub-production.up.railway.app'
 export const CONTACT_FORM_ID = '47a08cea-a18e-442d-8c4d-16cd07255ba3'
 
+/**
+ * Cue's submit route takes name, email, phone, message and selected_services
+ * and nothing else: no subject, no other fields. A form that needs either
+ * puts them at the top of the message, so they reach the studio's inbox in
+ * Cue like the rest of the enquiry.
+ *
+ *   enquiryMessage('Studio 4 without an engineer', [['Preferred dates', 'Any Friday']], 'Hi')
+ *   -> 'Subject: Studio 4 without an engineer\nPreferred dates: Any Friday\n\nHi'
+ *
+ * Empty answers are left out.
+ */
+export function enquiryMessage(subject, lines = [], message = '') {
+  const head = [`Subject: ${subject}`]
+  for (const [label, value] of lines) {
+    const v = typeof value === 'string' ? value.trim() : ''
+    if (v) head.push(`${label}: ${v}`)
+  }
+  const body = typeof message === 'string' ? message.trim() : ''
+  return body ? `${head.join('\n')}\n\n${body}` : head.join('\n')
+}
+
 export const tokenUrl = (formId, api = CUE_API) => `${api}/api/forms/${formId}/render-token`
 export const submitUrl = (formId, api = CUE_API) => `${api}/api/forms/${formId}/submit`
 

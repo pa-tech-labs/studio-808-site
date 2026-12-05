@@ -144,7 +144,6 @@ test('the teaser labels fall back to the bundled copy', () => {
   const content = { ...membershipPageContent, dj: { ...membershipPageContent.dj, bestValueLabel: '', compareLabel: null } }
   const m = teaserModel({ track: 'dj', content, plans: CUE_PLANS, founding: LIVE })
   assert.equal(m.bestValueLabel, 'Best value')
-  assert.equal(m.compareLabel, 'Compare plans')
 })
 
 test('with no cards, the entry plan\'s included list fills the teaser', () => {

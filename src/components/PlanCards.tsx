@@ -4,7 +4,7 @@
 // lib/membershipPlans.js (planValue, foundingSummary); styles live in
 // PlanCards.css under .pc-scope.
 
-import type { CSSProperties, MouseEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { useInView } from '../hooks/useInView'
 import {
   CUE_MEMBERSHIP_URL, formatPounds, foundingSummary, planDisplayName, planSlug, termLabel,
@@ -12,9 +12,9 @@ import {
 } from '../lib/membershipPlans.js'
 import './PlanCards.css'
 
-export type PlanValue = { perHour: number | null; saving: number | null; credit: number | null }
+export type PlanValue = { perHour: number | null; credit: number | null }
 
-export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, joinHref, joinLabel, compare }: {
+export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, joinHref, joinLabel }: {
   plan: MembershipPlan
   /** The price shown: the founding price while it is on offer, else the standard one.
    *  Null when Cue could not be reached: the card links to Cue's live prices instead. */
@@ -26,8 +26,6 @@ export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, join
   heroLabel: string
   joinHref: string
   joinLabel: string
-  /** The "Compare plans" link, left out when there is nothing to compare against. */
-  compare?: { href: string; label: string; onClick?: (e: MouseEvent<HTMLAnchorElement>) => void } | null
 }) {
   const title = planDisplayName(plan)
   const term = termLabel(plan.commitmentMonths)
@@ -48,10 +46,9 @@ export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, join
           {discounted && <span className="pc-was"><span className="pc-sr">Standard price </span>{formatPounds(plan.monthlyPrice)}</span>}
         </p>
       )}
-      {(value.perHour != null || value.saving != null || creditLine) && (
+      {(value.perHour != null || creditLine) && (
         <p className="pc-value">
           {value.perHour != null && <span className="pc-rate">{formatPounds(value.perHour)}/hr <span>effective</span></span>}
-          {value.saving != null && <span className="pc-save">Save {formatPounds(value.saving)}/mo vs public</span>}
           {creditLine && <span className="pc-save">{creditLine}</span>}
         </p>
       )}
@@ -73,7 +70,6 @@ export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, join
         <a href={joinHref} className="pc-join">
           {joinLabel}<span className="pc-sr">: {title}{term ? `, ${term} plan` : ''}</span>
         </a>
-        {compare && <a href={compare.href} className="pc-compare" onClick={compare.onClick}>{compare.label}</a>}
       </div>
     </article>
   )

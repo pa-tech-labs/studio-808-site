@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
 // Every route change lands at the top of the new page. A location with a hash
-// (#savings, #plan-...) lands on that anchor instead; when the anchor is not
+// (#plans, #plan-...) lands on that anchor instead; when the anchor is not
 // rendered yet (data still loading) a new page starts at the top and the
 // page's own hash handler lands it later. A search-only change on the same
 // path (/membership's ?type= and ?term= toggles) does not scroll at all.

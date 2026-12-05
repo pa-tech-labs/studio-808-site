@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {
   clock, fetchCueMembership, fetchCueTiers, fillTerms, formatPounds, foundingPriceFor, joinUrl, loadPlans, mapCueRooms,
   mapCueTiers, mapSanityTiers, memberHoursWeek, mergePlans, parseFoundingStatus, perHourLabel, plansForTrack,
-  priceFromLabel, producerRoom, producerSavings, tiersUrl, withDefaultPerks,
+  priceFromLabel, tiersUrl, withDefaultPerks,
 } from './membershipPlans.js'
 import { DEFAULT_PERKS } from '../config/membershipPerks.js'
 import { membershipPageContent } from './membershipPageContent.js'
@@ -41,7 +41,7 @@ test('mapCueTiers maps fields and coerces numeric strings', () => {
     key: 'p8-6', track: 'producer', name: 'Producer Membership - 8hrs/mo (6 Month)',
     monthlyPrice: 100, hoursPerMonth: 8, commitmentMonths: 6, foundingPrice: null, monthlyCredit: null, included: [], roomId: null,
     billingModel: 'subscription', termMonths: null, termPrice: null, creditRollover: false, discountPercent: null, discountRoomIds: [],
-    planFamily: null, foundingOpen: false,
+    planFamily: null, foundingOpen: false, memberRates: [],
   })
   assert.deepEqual(mapCueTiers(CUE_BODY).find(x => x.key === 'dj').included, ['Cue perk for 808 DJ'])
 })
@@ -280,35 +280,6 @@ test('fetchCueMembership returns plans, rooms and the minimum, and empties on fa
   assert.equal(ok.rooms[0].name, 'Studio 4')
   assert.equal(ok.minBookingHours, 2)
   assert.deepEqual(await fetchCueMembership({ fetchImpl: async () => { throw new Error('x') } }), { plans: [], rooms: [], minBookingHours: null })
-})
-
-test('producerSavings works each plan out from the room rate, with the 6-month 8-hour plan featured', () => {
-  const plans = mapCueTiers(ROOM_BODY)
-  const room = producerRoom(plans, mapCueRooms(ROOM_BODY))
-  assert.equal(room.id, S4)
-  const { rows, featuredKey, rate } = producerSavings(plans, room.rate)
-  assert.equal(rate, 55)
-  assert.equal(featuredKey, 'p8-6')
-  assert.deepEqual(rows.find(r => r.key === 'p8-6'), {
-    key: 'p8-6', name: 'P 8/6', hoursPerMonth: 8, commitmentMonths: 6,
-    publicCost: 440, memberPrice: 100, perHour: 12.5, savingPerHour: 42.5, savingPerMonth: 340, percent: 77,
-  })
-  const r163 = rows.find(r => r.key === 'p16-3')
-  assert.equal(r163.perHour, 16.25)
-  assert.equal(r163.savingPerMonth, 620)
-  assert.equal(r163.percent, 70)
-})
-
-test('producerSavings follows the rate it is given, never a fixed one', () => {
-  const { rows } = producerSavings(mapCueTiers(ROOM_BODY), 60)
-  assert.equal(rows.find(r => r.key === 'p8-6').savingPerMonth, 380)
-})
-
-test('producerSavings shows nothing without a rate, and leaves out plans that save nothing', () => {
-  assert.deepEqual(producerSavings(mapCueTiers(ROOM_BODY), null).rows, [])
-  const { rows, featuredKey } = producerSavings(mapCueTiers(ROOM_BODY), 15)
-  assert.deepEqual(rows.map(r => r.key), ['p8-6', 'p16-6'], '£20/hr and £16.25/hr save nothing against £15/hr')
-  assert.equal(featuredKey, 'p8-6')
 })
 
 test('memberHoursWeek derives the public and members-only hours from the room', () => {

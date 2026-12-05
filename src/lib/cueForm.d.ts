@@ -1,5 +1,6 @@
 export declare const CUE_API: string
 export declare const CONTACT_FORM_ID: string
+export declare function enquiryMessage(subject: string, lines?: Array<[string, string | null | undefined]>, message?: string | null): string
 export declare function tokenUrl(formId: string, api?: string): string
 export declare function submitUrl(formId: string, api?: string): string
 export interface FormGuard {

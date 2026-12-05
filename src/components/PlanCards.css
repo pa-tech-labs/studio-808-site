@@ -161,28 +161,11 @@
   transition: transform 300ms var(--pc-ease);
 }
 .pc-join:focus-visible::before { transform: scaleX(1); }
-.pc-compare {
-  align-self: center;
-  justify-self: center;
-  font-family: var(--pc-body);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--pc-muted);
-  text-decoration: underline;
-  text-decoration-color: rgba(240, 237, 232, 0.3);
-  text-underline-offset: 4px;
-  background: none;
-  border: 0;
-  padding: 10px 8px;
-  cursor: pointer;
-  transition: color 160ms ease, text-decoration-color 160ms ease;
-}
 .pc-scope a:focus-visible, .pc-scope button:focus-visible { outline: 2px solid var(--pc-cream); outline-offset: 3px; }
 
 @media (hover: hover) and (pointer: fine) {
   .pc-card:hover { transform: translateY(-4px); border-color: rgba(232, 53, 90, 0.4); }
   .pc-join:hover::before { transform: scaleX(1); }
-  .pc-compare:hover { color: var(--pc-cream); text-decoration-color: var(--pc-cream); }
 }
 
 /* ── Founding line: once per view, above the grid ────────────────────── */
@@ -293,7 +276,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pc-card, .pc-join::before, .pc-compare, .pc-thumb, .pc-toggle button, .pc-pane, .pc-pane-on, .pc-founding-bar > span > span { transition: none; }
+  .pc-card, .pc-join::before, .pc-thumb, .pc-toggle button, .pc-pane, .pc-pane-on, .pc-founding-bar > span > span { transition: none; }
   .pc-fade { animation: none; }
   /* No hover lift; the hero keeps its resting raise, which is layout, not motion. */
   .pc-card:hover { transform: none; }

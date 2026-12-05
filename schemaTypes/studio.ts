@@ -18,6 +18,19 @@ export default defineType({
       description: 'One or two sentences shown on the home page studio card.',
     }),
     defineField({
+      name: 'positioning',
+      title: 'What this room is for',
+      type: 'text',
+      rows: 3,
+      description: 'Shown beside the price card on the studio page, so nobody books this room expecting another. The words "book Studio 4" link to the Studio 4 page. Leave empty to use the site default.',
+    }),
+    defineField({
+      name: 'positioningShort',
+      title: 'What this room is for (home page card, one line)',
+      type: 'string',
+      description: 'One line on the home page studio card. Leave empty to use the site default.',
+    }),
+    defineField({
       name: 'description',
       title: 'Full Description',
       type: 'text',

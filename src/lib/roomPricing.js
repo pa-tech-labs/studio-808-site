@@ -39,14 +39,29 @@ export function fromPrice(bands) {
 }
 
 /**
+ * One band's runs on one day, contiguous pieces joined: Cue can split a
+ * price across two bands (Studio 4's Peak is 16:00 to 19:00 then 19:00 to
+ * 02:00), which read as one window.
+ */
+function dayWindows(entries) {
+  const out = []
+  for (const e of [...entries].sort((a, b) => toMin(a.start) - toMin(b.start))) {
+    const last = out[out.length - 1]
+    if (last && last.end === e.start && last.end !== '00:00') last.end = e.end
+    else out.push({ start: e.start, end: e.end })
+  }
+  return out
+}
+
+/**
  * The bands as rows people read, cheapest first: one per label and price,
- * with its usual window and any day that runs differently as a note.
- * Studio 4's live bands give:
- *   Super Off-Peak  Weekdays 10:00 to 14:00  £37.50
- *   Off-Peak        Weekdays 14:00 to 16:00  £40
- *   Peak            Weekdays 16:00 to 19:00  £55   note "Fri to 21:00"
- * `share` is the row's usual window as a fraction of all rows' windows
- * together, for the bar beside it.
+ * each with its windows, one per set of days that share the same hours, in
+ * week order. Studio 1's live Peak gives two windows:
+ *   Peak  Weekdays 16:00 to 00:00
+ *         Weekends 08:00 to 00:00
+ * `start`/`end` are the usual window (the one most days share) and `days`
+ * every day the band runs. `share` is the usual window as a fraction of all
+ * rows' usual windows together, for the bar beside the row.
  */
 export function priceRows(bands) {
   const groups = new Map()
@@ -56,29 +71,33 @@ export function priceRows(bands) {
     groups.get(key).entries.push(b)
   }
   const rows = [...groups.values()].map(g => {
-    // The usual window: the one most days share (earliest start on a tie).
-    const counts = new Map()
-    for (const e of g.entries) counts.set(`${e.start}-${e.end}`, (counts.get(`${e.start}-${e.end}`) ?? 0) + 1)
-    const [usual] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
-    const [start, end] = usual.split('-')
-    const others = g.entries.filter(e => `${e.start}-${e.end}` !== usual)
-    // Group the exceptions by their own window, so "Fri to 21:00" reads once.
-    const byWindow = new Map()
-    for (const e of others) {
-      const k = `${e.start}-${e.end}`
-      if (!byWindow.has(k)) byWindow.set(k, { start: e.start, end: e.end, days: [] })
-      byWindow.get(k).days.push(e.day)
+    const byDay = new Map()
+    for (const e of g.entries) {
+      if (!byDay.has(e.day)) byDay.set(e.day, [])
+      byDay.get(e.day).push(e)
     }
-    const notes = [...byWindow.values()].map(x =>
-      x.start === start ? `${daysLabel(x.days)} to ${x.end}` : `${daysLabel(x.days)} ${x.start} to ${x.end}`)
+    // Group each day's windows by their hours, so "Weekdays 16:00 to 00:00" reads once.
+    const byWindow = new Map()
+    for (const [day, list] of byDay) {
+      for (const w of dayWindows(list)) {
+        const k = `${w.start}-${w.end}`
+        if (!byWindow.has(k)) byWindow.set(k, { start: w.start, end: w.end, days: [] })
+        byWindow.get(k).days.push(day)
+      }
+    }
+    const firstDay = w => Math.min(...w.days.map(weekOrder))
+    const windows = [...byWindow.values()]
+      .sort((a, b) => firstDay(a) - firstDay(b) || toMin(a.start) - toMin(b.start))
+      .map(w => ({ days: daysLabel(w.days), start: w.start, end: w.end, count: new Set(w.days).size }))
+    const usual = [...windows].sort((a, b) => b.count - a.count || toMin(a.start) - toMin(b.start))[0]
     return {
       label: g.label,
       price: g.price,
-      start,
-      end,
-      days: daysLabel(g.entries.map(e => e.day)),
-      notes,
-      minutes: spanMinutes(start, end),
+      start: usual.start,
+      end: usual.end,
+      days: daysLabel([...byDay.keys()]),
+      windows: windows.map(({ count, ...w }) => w),
+      minutes: spanMinutes(usual.start, usual.end),
     }
   })
   rows.sort((a, b) => a.price - b.price || toMin(a.start) - toMin(b.start))
@@ -86,10 +105,63 @@ export function priceRows(bands) {
   return rows.map(({ minutes, ...r }) => ({ ...r, share: total > 0 ? minutes / total : 0 }))
 }
 
-/** The days every row shares ("Weekdays"), or '' when the rows differ. */
+/**
+ * The days every row shares ("Weekdays"), or '' when they differ. Shared only
+ * when each row has a single window on the same days: the card then names the
+ * days once, beside the minimum, and each row shows its hours alone.
+ */
 export function sharedDays(rows) {
-  const days = [...new Set((rows ?? []).map(r => r.days))]
+  const list = rows ?? []
+  if (list.length === 0 || list.some(r => (r.windows ?? []).length !== 1)) return ''
+  const days = [...new Set(list.map(r => r.windows[0].days))]
   return days.length === 1 ? days[0] : ''
+}
+
+/** "Weekdays 16:00 to 00:00", or "16:00 to 00:00" when the card names the days once. */
+export function windowText(w, sharedDaysLabel = '') {
+  return sharedDaysLabel ? `${w.start} to ${w.end}` : `${w.days} ${w.start} to ${w.end}`
+}
+
+/**
+ * The bands with a room's included add-on priced in (Studio 4 with its
+ * engineer, config/includedAddOns.js): what the booking page charges per
+ * hour. Bands unchanged without one.
+ */
+export function withIncludedRate(bands, ratePerHour) {
+  const add = Number(ratePerHour)
+  if (!(add > 0)) return bands ?? []
+  return (bands ?? []).map(b => ({ ...b, price: Math.round((b.price + add) * 100) / 100 }))
+}
+
+/** An hourly rate to the penny, the way Cue rounds one (Math.round(x * 100) / 100). */
+export function roundPence(x) {
+  return Math.round(Number(x) * 100) / 100
+}
+
+/**
+ * The plan whose member rates a room's card shows: the cheapest plan of the
+ * track (per month) that Cue sends member rates for in this room. Null when
+ * none does.
+ */
+export function memberPlanFor(plans, roomId, track = 'dj') {
+  const covering = (plans ?? []).filter(p => p?.track === track && (p.memberRates ?? []).some(r => r.roomId === roomId))
+  if (covering.length === 0) return null
+  return covering.reduce((a, b) => (b.monthlyPrice < a.monthlyPrice ? b : a))
+}
+
+/**
+ * Rows with what a member on `plan` pays: Cue's member_price_per_hour for the
+ * row's bands (same label and public price), rounded to the penny as Cue's
+ * booking page rounds it, and only where it is below the public rate.
+ * `member` is null otherwise.
+ */
+export function withMemberRates(rows, plan, roomId) {
+  const bands = (plan?.memberRates ?? []).find(r => r.roomId === roomId)?.bands ?? []
+  return (rows ?? []).map(r => {
+    const rates = bands.filter(b => b.label === r.label && b.price === r.price).map(b => roundPence(b.memberPrice))
+    const m = rates.length ? Math.min(...rates) : null
+    return { ...r, member: m != null && m < r.price ? m : null }
+  })
 }
 
 /** "2 hours", "1 hour", "1.5 hours". */

@@ -1,7 +1,7 @@
 // Run: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildSubmission, CONTACT_FORM_ID, fetchFormGuard, readSubmitResult, RETRY_MESSAGES, submitUrl, tokenUrl } from './cueForm.js'
+import { buildSubmission, CONTACT_FORM_ID, fetchFormGuard, readSubmitResult, RETRY_MESSAGES, submitUrl, tokenUrl, enquiryMessage } from './cueForm.js'
 
 const TOKEN_BODY = { render_token: 'fr1.1794.sig', honeypot_field: 'company_website', turnstile_site_key: null, turnstile_field: 'turnstile_token', min_fill_ms: 3000 }
 const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
@@ -39,4 +39,15 @@ test('readSubmitResult tells a refused security check and a rate limit apart fro
   assert.equal(await readSubmitResult(res(400, { error: 'Name and email are required.' })), 'error')
   assert.equal(await readSubmitResult({ ok: false, status: 500, json: async () => { throw new Error('html') } }), 'error')
   for (const m of Object.values(RETRY_MESSAGES)) assert.ok(m.length > 10)
+})
+
+test('enquiryMessage puts the subject and extra answers above the message', () => {
+  assert.equal(
+    enquiryMessage('Studio 4 without an engineer', [['Preferred dates', ' Any Friday in May ']], 'Mixing my EP.'),
+    'Subject: Studio 4 without an engineer\nPreferred dates: Any Friday in May\n\nMixing my EP.',
+  )
+})
+
+test('enquiryMessage leaves out empty answers and an empty message', () => {
+  assert.equal(enquiryMessage('Studio 4 without an engineer', [['Preferred dates', '  '], ['Other', null]], ''), 'Subject: Studio 4 without an engineer')
 })

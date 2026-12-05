@@ -59,16 +59,15 @@ test('heroPlanKey falls back to the lowest hourly rate when there is no 6-month 
   assert.equal(heroPlanKey(without, 'producer'), 'p16-6')
 })
 
-test('planValue: producer plans save against the room rate, matching the savings block', () => {
-  assert.deepEqual(planValue(plan('p8-6'), 55), { perHour: 12.5, saving: 340, credit: null })
-  assert.deepEqual(planValue(plan('p16-3'), 55), { perHour: 16.25, saving: 620, credit: null })
-  assert.deepEqual(planValue(plan('p8-6'), null), { perHour: 12.5, saving: null, credit: null }, 'no rate, no saving')
+test('planValue: producer plans show their own hourly price, with no saving against a public rate', () => {
+  assert.deepEqual(planValue(plan('p8-6')), { perHour: 12.5, credit: null })
+  assert.deepEqual(planValue(plan('p16-3')), { perHour: 16.25, credit: null })
 })
 
 test('planValue: DJ plans show the monthly credit from Cue, never a hardcoded figure', () => {
-  assert.deepEqual(planValue(plan('dj'), 55), { perHour: null, saving: null, credit: 25 })
-  assert.deepEqual(planValue(plan('resident'), 55), { perHour: null, saving: null, credit: 50 })
-  assert.deepEqual(planValue({ ...plan('dj'), monthlyCredit: null }, 55), { perHour: null, saving: null, credit: null })
+  assert.deepEqual(planValue(plan('dj')), { perHour: null, credit: 25 })
+  assert.deepEqual(planValue(plan('resident')), { perHour: null, credit: 50 })
+  assert.deepEqual(planValue({ ...plan('dj'), monthlyCredit: null }), { perHour: null, credit: null })
 })
 
 test('creditBackLine fills {credit} and hides with no credit', () => {

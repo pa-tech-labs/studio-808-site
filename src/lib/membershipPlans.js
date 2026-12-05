@@ -8,8 +8,8 @@
 // singleton are the fallback when that request fails.
 //
 // The same endpoint returns the tier rooms' public rate, opening hours and
-// members-only hours, which drive the producer savings and availability
-// blocks. Nothing here hardcodes a rate, a price or an opening time.
+// members-only hours, which drive the producer availability block.
+// Nothing here hardcodes a rate, a price or an opening time.
 
 import { DEFAULT_PERKS } from '../config/membershipPerks.js'
 
@@ -91,12 +91,40 @@ export function mapCueTiers(body) {
       discountPercent: toNumber(t.member_discount_percent) > 0 ? toNumber(t.member_discount_percent) : null,
       discountRoomIds: toNumber(t.member_discount_percent) > 0 ? cleanList(t.member_discount_room_ids) : [],
       planFamily: typeof t.plan_family === 'string' && t.plan_family.trim() ? t.plan_family.trim() : null,
+      // What a member on this plan pays per band, by room: Cue's member_rates,
+      // priced server-side by effectiveRate, the function checkout charges with.
+      memberRates: mapMemberRates(t.member_rates),
       // Whether a new joiner can get this plan's founding price right now.
       // Absent (a Cue that predates the flag) reads as closed.
       foundingOpen: t.founding_offer_open === true,
     })
   }
   return plans
+}
+
+/**
+ * Cue's member_rates on a tier (access-hub server/utils/membershipTierPayload.ts
+ * tierMemberRates): per discounted room, each public band with the rate a
+ * member on this plan pays, already combined by checkout's rule (the band's
+ * own member rate or the plan's percentage, whichever is lower). Unrounded,
+ * as Cue sends it. [] for a tier without them.
+ */
+export function mapMemberRates(list) {
+  const day = d => (Number.isInteger(toNumber(d)) && toNumber(d) >= 0 && toNumber(d) <= 6 ? toNumber(d) : null)
+  const time = t => (typeof t === 'string' && HHMM.test(t) ? t.slice(0, 5) : null)
+  return (Array.isArray(list) ? list : [])
+    .filter(r => r && typeof r.room_id === 'string' && r.room_id)
+    .map(r => ({
+      roomId: r.room_id,
+      bands: (Array.isArray(r.bands) ? r.bands : [])
+        .map(b => ({
+          day: day(b?.day_of_week), start: time(b?.start_time), end: time(b?.end_time),
+          label: typeof b?.label === 'string' ? b.label.trim() : '',
+          price: toNumber(b?.price_per_hour), memberPrice: toNumber(b?.member_price_per_hour),
+        }))
+        .filter(b => b.day != null && b.start && b.end && b.price > 0 && b.memberPrice > 0),
+    }))
+    .filter(r => r.bands.length > 0)
 }
 
 /**
@@ -119,7 +147,7 @@ const HHMM = /^\d{2}:\d{2}/
 /**
  * Cue's `rooms` (beside `tiers`) as rooms: id, name, public rate, opening
  * hours, gated members-only rows and public price bands. A room without a positive rate keeps
- * rate null, which hides the savings block rather than showing £0. Returns
+ * rate null rather than £0. Returns
  * [] for any body without rooms, such as a Cue that predates them.
  */
 export function mapCueRooms(body) {
@@ -214,7 +242,7 @@ export function mergePlans(cuePlans, sanityPlans, rooms = []) {
  * Cue's live plans and rooms. Never throws: a network error, a timeout, a
  * non-2xx or a non-JSON body (the SPA's index.html) all come back empty,
  * which mergePlans reads as "use the Sanity tiers" and the page reads as
- * "hide the savings and availability blocks".
+ * "hide the availability block".
  */
 export async function fetchCueMembership({ fetchImpl = globalThis.fetch, apiUrl = CUE_API_URL, tenantId = CUE_TENANT_ID, timeoutMs = 6000 } = {}) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null
@@ -372,7 +400,7 @@ export function fillTerms(template, plan) {
   return String(template ?? '').replace(/\{months\}/g, String(plan?.commitmentMonths ?? ''))
 }
 
-// ── Producer savings ─────────────────────────────────────────────────────────
+// ── Producer room ────────────────────────────────────────────────────────────
 
 /** The room the producer plans book into, when Cue named one and gave its rate. */
 export function producerRoom(plans, rooms) {
@@ -381,40 +409,6 @@ export function producerRoom(plans, rooms) {
 }
 
 const pence = n => Math.round(n * 100) / 100
-
-/**
- * What each producer plan saves against the room's public rate: the public
- * cost of the plan's hours, the member price, the effective hourly rate, and
- * the saving per hour, per month and as a percentage. Plans with no hours,
- * and plans that would not save anything, are left out. `featured` is the
- * 6-month 8-hour plan when there is one, else the biggest percentage saving.
- */
-export function producerSavings(plans, rate) {
-  if (!(rate > 0)) return { rate: null, rows: [], featuredKey: null }
-  const rows = plansForTrack(plans, 'producer')
-    .filter(p => p.hoursPerMonth > 0)
-    .map(p => {
-      const publicCost = pence(p.hoursPerMonth * rate)
-      const perHour = pence(p.monthlyPrice / p.hoursPerMonth)
-      const perMonth = pence(publicCost - p.monthlyPrice)
-      return {
-        key: p.key,
-        name: p.name,
-        hoursPerMonth: p.hoursPerMonth,
-        commitmentMonths: p.commitmentMonths,
-        publicCost,
-        memberPrice: p.monthlyPrice,
-        perHour,
-        savingPerHour: pence(rate - perHour),
-        savingPerMonth: perMonth,
-        percent: Math.round((perMonth / publicCost) * 100),
-      }
-    })
-    .filter(r => r.savingPerMonth > 0)
-  const featured = rows.find(r => r.commitmentMonths === 6 && r.hoursPerMonth === 8)
-    ?? [...rows].sort((a, b) => b.percent - a.percent || b.savingPerMonth - a.savingPerMonth)[0]
-  return { rate, rows, featuredKey: featured?.key ?? null }
-}
 
 // ── Members-only hours ───────────────────────────────────────────────────────
 
@@ -548,20 +542,17 @@ export function heroPlanKey(plans, track, founding = null) {
 }
 
 /**
- * The numbers under a card's price, the ones people compare. Producer plans:
- * the effective hourly rate and the monthly saving against the room's public
- * rate (`rate`, from Cue's rooms; no rate, no saving). DJ plans have no
- * hours: they show the booking credit that comes back every month
- * (Cue's monthly_credit_pence, or the Sanity tier's), null when there is none.
+ * The numbers under a card's price. Producer plans: the effective hourly
+ * rate, the plan's own price over its hours. No saving against a public
+ * rate: Studio 4 is booked with its engineer and the producer discount never
+ * covers the engineer, so no room-only comparison holds. DJ plans have no
+ * hours: they show the booking credit that comes back every month (Cue's
+ * monthly_credit_pence, or the Sanity tier's), null when there is none.
  */
-export function planValue(plan, rate) {
-  const none = { perHour: null, saving: null, credit: null }
+export function planValue(plan) {
+  const none = { perHour: null, credit: null }
   if (!plan) return none
-  if (plan.hoursPerMonth > 0) {
-    const perHour = pence(plan.monthlyPrice / plan.hoursPerMonth)
-    const saving = rate > 0 ? pence(plan.hoursPerMonth * rate - plan.monthlyPrice) : 0
-    return { ...none, perHour, saving: saving > 0 ? saving : null }
-  }
+  if (plan.hoursPerMonth > 0) return { ...none, perHour: pence(plan.monthlyPrice / plan.hoursPerMonth) }
   return plan.monthlyCredit > 0 ? { ...none, credit: plan.monthlyCredit } : none
 }
 

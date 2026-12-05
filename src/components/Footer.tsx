@@ -41,7 +41,7 @@ export default function Footer() {
             <p style={{ fontFamily: F_BODY, fontSize: '14px', color: MUTED, lineHeight: 1.65, margin: '0 0 24px', maxWidth: '240px' }}>
               Chelmsford's creative hub for DJs, producers and content creators. Est. 2014.
             </p>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
               {settings.socialLinks.map(({ url, platform }) => (
                 <a
                   key={url}

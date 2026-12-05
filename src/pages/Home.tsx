@@ -9,6 +9,9 @@ import StudioFinderSection from '../components/StudioFinderSection'
 import { prefersReducedMotion } from '../hooks/useInView'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { fromPriceLine } from '../lib/roomPricing.js'
+import { roomPricingFor } from '../hooks/useRoomPricing'
+import { includedAddOn, STUDIO_4_ENGINEER_RATE } from '../config/includedAddOns.js'
+import { roomPositioning } from '../config/roomPositioning.js'
 import { getSiteSettings, getStudios, formatPrice, sanityImageUrl, type SanityStudio } from '../lib/sanity'
 import { roomBookingUrl } from '../lib/roomBookingUrl.js'
 import { splitStudioName, studioKey } from '../lib/studioName.js'
@@ -60,6 +63,8 @@ interface StudioCard {
   image: string
   price: string
   desc: string
+  /** One line on what the room is for (Sanity's positioningShort, else config/roomPositioning.js). */
+  fit?: string
   tags: string[]
   href: string
   /** Cue booking-link slug; null books the plain page, never a guessed room. */
@@ -101,8 +106,9 @@ const DEFAULT_STUDIOS: StudioCard[] = [
     name: 'Studio 4',
     sub: 'Production',
     image: '/images/studios/studio4-production-1.jpg',
-    price: '£55/hr · 2hr min',
-    desc: 'Focal SM9, Neve 1073, UA Apollo 8x, Neumann U87. Engineer available.',
+    // Last-resort copy (no Sanity, no Cue): the room's base rate with its engineer.
+    price: `£${40 + STUDIO_4_ENGINEER_RATE}/hr · 2hr min`,
+    desc: 'Focal SM9, Neve 1073, UA Apollo 8x, Neumann U87. In-house engineer included.',
     tags: ['Neve 1073', 'U87 Mic', 'Mix & Master'],
     href: '/main-production-studio',
     cueRoomSlug: 'studio-4',
@@ -123,8 +129,10 @@ function mapSanityCard(s: SanityStudio): StudioCard {
     name: room,
     sub: role,
     image: heroImg ?? STATIC_HERO[studioKey(s.studioNumber)] ?? '',
-    price: formatPrice(s),
+    // Sanity's rate with any included add-on (Studio 4's engineer), as Cue charges it.
+    price: formatPrice({ hourlyRate: Number(s.hourlyRate) + (includedAddOn(room)?.ratePerHour ?? 0), minimumHours: s.minimumHours }),
     desc: s.shortDescription ?? s.description ?? '',
+    fit: roomPositioning(room, s).short,
     tags: s.tags ?? [],
     href: s.pageHref ?? (s.sortOrder <= 3 ? '/dj-studio' : '/main-production-studio'),
     cueRoomSlug: s.cueRoomSlug ?? null,
@@ -152,13 +160,13 @@ function useHashScroll() {
 
 export default function Home() {
   const [studios, setStudios] = useState<StudioCard[]>(DEFAULT_STUDIOS)
-  // A room Cue prices in bands (Studio 4) reads "From £37.50/hr · 2hr min"
-  // from Cue; every other card keeps its Sanity price.
+  // Every card reads "From £X/hr · 2hr min" from Cue's bands, the room's
+  // included add-on priced in (Studio 4: "From £82.50/hr", with its
+  // engineer); Sanity's price only when Cue sends no bands.
   const { plans } = useMembershipData()
   const cuePrice = (room: string) => {
-    if (plans?.source !== 'cue') return ''
-    const r = plans.rooms.find(x => x.name.trim().toLowerCase() === room.trim().toLowerCase())
-    return r ? fromPriceLine(r.bands, plans.minBookingHours) : ''
+    const pricing = roomPricingFor(plans, room)
+    return fromPriceLine(pricing.bands, pricing.minBookingHours)
   }
   const [marquee, setMarquee] = useState<string[]>(DEFAULT_MARQUEE)
   // The hero film holds still on its first frame under reduced motion.
@@ -266,6 +274,7 @@ export default function Home() {
           .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
           .home-grid > .rv { display: flex; }
           .home-card { display: flex; flex-direction: column; overflow: hidden; flex: 1; }
+          .home-fit { font-family: ${F_BODY}; font-size: 13px; font-weight: 600; color: rgba(240,237,232,0.82); margin: 0 0 14px; line-height: 1.5; padding-left: 10px; border-left: 2px solid rgba(240,237,232,0.24); }
           .home-card-media { height: 210px; flex-shrink: 0; overflow: hidden; background: rgba(240,237,232,0.04); }
           .home-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 600ms var(--s8-ease); }
           .home-view { display: block; text-align: center; padding: 10px 8px 2px; font-family: ${"'DM Sans', system-ui, sans-serif"}; font-size: 14px; font-weight: 600; color: rgba(240,237,232,0.72); text-decoration: underline; text-decoration-color: rgba(240,237,232,0.3); text-underline-offset: 4px; }
@@ -299,6 +308,9 @@ export default function Home() {
                     </div>
                     <p className="s8-subline" style={{ fontSize: '19px', margin: '0 0 12px' }}>{s.sub}</p>
                     <p style={{ fontFamily: F_BODY, fontSize: '14px', color: 'rgba(240,237,232,0.68)', margin: '0 0 14px', lineHeight: 1.55, flex: 1 }}>{s.desc}</p>
+                    {(s.fit || roomPositioning(s.name).short) && (
+                      <p className="home-fit">{s.fit || roomPositioning(s.name).short}</p>
+                    )}
                     {s.tags.length > 0 && (
                       <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '0 0 18px', padding: 0, listStyle: 'none' }}>
                         {s.tags.map(tag => (
