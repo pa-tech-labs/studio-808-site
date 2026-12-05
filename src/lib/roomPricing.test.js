@@ -96,17 +96,16 @@ test('withIncludedRate prices Studio 4\'s engineer into every band', () => {
   assert.deepEqual(withIncludedRate(BANDS, null), BANDS)
 })
 
-test('member rates: the cheapest DJ plan Cue prices the room for, rounded as Cue rounds', () => {
+test('member rates: the cheapest membership plan Cue prices the room for, rounded as Cue rounds', () => {
   const memberRates = rate => [{ roomId: 's1', bands: STUDIO_1.map(b => ({ ...b, memberPrice: (b.price * (100 - rate)) / 100 })) }]
   const plans = [
-    { key: 'rolling', track: 'dj', monthlyPrice: 25, memberRates: [] },
-    { key: '3m', track: 'dj', monthlyPrice: 25, discountPercent: 10, memberRates: memberRates(10) },
-    { key: '6m', track: 'dj', monthlyPrice: 22, discountPercent: 15, memberRates: memberRates(15) },
-    { key: 'prod', track: 'producer', monthlyPrice: 10, memberRates: memberRates(50) },
+    { key: 'rolling', monthlyPrice: 25, memberRates: [] },
+    { key: '3m', monthlyPrice: 25, discountPercent: 10, memberRates: memberRates(10) },
+    { key: '6m', monthlyPrice: 22, discountPercent: 15, memberRates: memberRates(15) },
   ]
-  const plan = memberPlanFor(plans, 's1', 'dj')
+  const plan = memberPlanFor(plans, 's1')
   assert.equal(plan.key, '6m')
-  assert.equal(memberPlanFor(plans, 's4', 'dj'), null)
+  assert.equal(memberPlanFor(plans, 's4'), null)
   const rows = withMemberRates(priceRows(STUDIO_1), plan, 's1')
   // 12.50 x 0.85 = 10.625 and 18.75 x 0.85 = 15.9375: Cue shows £10.63 and £15.94.
   assert.deepEqual(rows.map(r => [r.label, r.price, r.member]), [
@@ -119,7 +118,7 @@ test('member rates: the cheapest DJ plan Cue prices the room for, rounded as Cue
 })
 
 test('withMemberRates leaves rows without a lower member rate at null', () => {
-  const same = { key: 'x', track: 'dj', monthlyPrice: 20, memberRates: [{ roomId: 's1', bands: STUDIO_1.map(b => ({ ...b, memberPrice: b.price })) }] }
+  const same = { key: 'x', monthlyPrice: 20, memberRates: [{ roomId: 's1', bands: STUDIO_1.map(b => ({ ...b, memberPrice: b.price })) }] }
   assert.ok(withMemberRates(priceRows(STUDIO_1), same, 's1').every(r => r.member === null))
   assert.ok(withMemberRates(priceRows(STUDIO_1), null, 's1').every(r => r.member === null))
 })

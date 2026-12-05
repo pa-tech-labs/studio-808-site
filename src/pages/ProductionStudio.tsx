@@ -3,7 +3,6 @@ import { Helmet } from 'react-helmet-async'
 import SEO from '../components/SEO'
 import StudioCarousel from '../components/StudioCarousel'
 import { BG, SURF, TEXT, BORDER, F_BODY, sectionLabel } from '../styles'
-import MembershipTeaser from '../components/MembershipTeaser'
 import Reveal from '../components/Reveal'
 import { RoomFit, RoomPrices, SpecGrid, StickyBook, StudioHero } from '../components/StudioParts'
 import RoomOnlyRequest from '../components/RoomOnlyRequest'
@@ -193,7 +192,7 @@ export default function ProductionStudio() {
                 days={sharedDays(rows)}
                 minimum={minimumText(minHours)}
                 note={includedLine}
-                membersOnly={pricing.membersOnlyWhen ? { when: pricing.membersOnlyWhen, href: '/membership?type=producer' } : null}
+                membersOnly={null}
               />
             )}
             {data.fit && <RoomFit text={data.fit} selfPath={STUDIO_4_PATH} />}
@@ -231,7 +230,6 @@ export default function ProductionStudio() {
         </div>
       </section>
 
-      <MembershipTeaser track="producer" />
       <StickyBook rooms={stickyRooms} />
     </>
   )

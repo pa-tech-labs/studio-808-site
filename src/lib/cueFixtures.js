@@ -3,9 +3,11 @@
 // devCueFetch below; production builds never read the parameter).
 //
 // Shapes follow Cue's live GET /api/membership/tiers and
-// /api/membership/founding-status (access-hub #677, #678, #680). The two DJ
-// term plans are made up for the fixture: Cue holds them as drafts until they
-// go on sale.
+// /api/membership/founding-status (access-hub #677, #678, #680, #727). The
+// founding response keys prices by tier id (prices_by_tier_id, plans[]); the
+// old name-keyed `prices` map is sent too, to prove the site ignores it.
+// 'renamed' is every fixture's line-up under the "808 Member" names, same
+// ids: the page must look the same apart from the names.
 
 function fixtureData() {
   const ROOMS = [
@@ -34,6 +36,12 @@ function fixtureData() {
   return { ROOMS, DJ_ROLLING, DJ_RESIDENT, DJ_3M, DJ_6M, PRODUCERS, CREATORS, FOUNDING_PRICES }
 }
 
+/** The membership's names after the Cue rename (same ids). */
+const RENAMED = { 'dj-rolling': '808 Member', 'dj-3m': '808 Member - 3 Months', 'dj-6m': '808 Member - 6 Months', 'dj-resident': '808 Member Plus' }
+function renamed(tiers) {
+  return tiers.map(t => (RENAMED[t.id] ? { ...t, name: RENAMED[t.id] } : t))
+}
+
 function tiersBody(tiers, open, ROOMS) {
   const shaped = tiers.map(t => ({ ...t, founding_offer_open: open && t.membership_type !== 'custom' && t.billing_model !== 'prepaid_term' }))
   return { tiers: shaped, rooms: ROOMS, min_booking_hours: 2, founding_offer_open: shaped.some(t => t.founding_offer_open) }
@@ -50,7 +58,9 @@ function foundingBody(tiers, open, FOUNDING_PRICES) {
   })
   return {
     cap: 15, taken: 12, remaining: 3, bannerEnabled: open,
-    prices: open ? { '808 DJ': 2000, '808 Resident': 4500 } : {},
+    // Name-keyed, as Cue still sends it: deliberately wrong, never read.
+    prices: open ? Object.fromEntries(tiers.filter(t => FOUNDING_PRICES[t.id]).map(t => [t.name, 1])) : {},
+    prices_by_tier_id: open ? Object.fromEntries(tiers.filter(t => FOUNDING_PRICES[t.id]).map(t => [t.id, FOUNDING_PRICES[t.id]])) : {},
     producer: { cap: 3, taken: 1, remaining: 2 },
     min_term_months: 3,
     founding_offer_open: plans.some(p => p.founding_offer_open),
@@ -67,6 +77,9 @@ function onSale(name, d) {
     case 'founding-open': return { tiers: [d.CREATORS, d.DJ_ROLLING, d.DJ_RESIDENT, ...d.PRODUCERS], open: true }
     // Term plans on sale while the founding offer is still open on the rolling plan.
     case 'term-plans-founding-open': return { tiers: [d.CREATORS, d.DJ_ROLLING, d.DJ_3M, d.DJ_6M, ...d.PRODUCERS], open: true }
+    // After the Cue rename: the live line-up, producer plans off, new names.
+    case 'renamed': return { tiers: renamed([d.CREATORS, d.DJ_ROLLING, d.DJ_3M, d.DJ_6M]), open: false }
+    case 'renamed-founding-open': return { tiers: renamed([d.CREATORS, d.DJ_ROLLING, d.DJ_3M, d.DJ_6M]), open: true }
     default: return null
   }
 }
@@ -79,7 +92,7 @@ export function cueFixture(name) {
   return { tiers: tiersBody(set.tiers, set.open, d.ROOMS), founding: foundingBody(set.tiers, set.open, d.FOUNDING_PRICES) }
 }
 
-export const FIXTURE_NAMES = ['term-plans', 'founding-open', 'term-plans-founding-open', 'cue-down']
+export const FIXTURE_NAMES = ['term-plans', 'founding-open', 'term-plans-founding-open', 'renamed', 'renamed-founding-open', 'cue-down']
 
 /**
  * A fetch that answers Cue's two membership endpoints from a fixture.

@@ -1,79 +1,15 @@
-// Membership plan cards, shared by /membership and the studio pages'
-// membership teasers: the card, the one founding line per view, the term
-// toggle and the footnote under the grid. The numbers come from
-// lib/membershipPlans.js (planValue, foundingSummary); styles live in
-// PlanCards.css under .pc-scope.
+// Membership plan cards, shared by /membership and the DJ Studios page's
+// membership block: the card, the one founding line per view and the
+// footnote under the set. The numbers come from lib/membershipPlans.js
+// (planCardModel, foundingSummary); styles live in PlanCards.css under
+// .pc-scope.
 
 import type { CSSProperties } from 'react'
 import { useInView } from '../hooks/useInView'
 import {
-  CUE_MEMBERSHIP_URL, formatPounds, foundingSummary, planDisplayName, planSlug, termLabel,
-  type DjCardModel, type MembershipPlan,
+  CUE_MEMBERSHIP_URL, foundingSummary, planSlug, type MembershipPlan, type PlanCardModel,
 } from '../lib/membershipPlans.js'
 import './PlanCards.css'
-
-export type PlanValue = { perHour: number | null; credit: number | null }
-
-export function PlanCard({ plan, price, value, creditLine, hero, heroLabel, joinHref, joinLabel }: {
-  plan: MembershipPlan
-  /** The price shown: the founding price while it is on offer, else the standard one.
-   *  Null when Cue could not be reached: the card links to Cue's live prices instead. */
-  price: number | null
-  value: PlanValue
-  /** The DJ card's line under the price, "£25 credit back every month, ...". */
-  creditLine?: string
-  hero: boolean
-  heroLabel: string
-  joinHref: string
-  joinLabel: string
-}) {
-  const title = planDisplayName(plan)
-  const term = termLabel(plan.commitmentMonths)
-  const discounted = price != null && price < plan.monthlyPrice
-  const titleId = `${planSlug(plan)}-title`
-  return (
-    <article id={planSlug(plan)} className={`pc-card${hero ? ' pc-hero' : ''}`} aria-labelledby={titleId}>
-      {hero && heroLabel && <span className="pc-best">{heroLabel}</span>}
-      <div className="pc-head">
-        <h3 id={titleId} className="pc-title">{title}</h3>
-        {term && <span className="pc-term">{term}</span>}
-      </div>
-
-      {price == null ? <PricesLink /> : (
-        <p className="pc-price">
-          <span className="pc-amount">{formatPounds(price)}</span>
-          <span className="pc-per">/mo</span>
-          {discounted && <span className="pc-was"><span className="pc-sr">Standard price </span>{formatPounds(plan.monthlyPrice)}</span>}
-        </p>
-      )}
-      {(value.perHour != null || creditLine) && (
-        <p className="pc-value">
-          {value.perHour != null && <span className="pc-rate">{formatPounds(value.perHour)}/hr <span>effective</span></span>}
-          {creditLine && <span className="pc-save">{creditLine}</span>}
-        </p>
-      )}
-
-      {plan.included.length > 0 && (
-        <ul className="pc-perks">
-          {plan.included.map(item => (
-            <li key={item}>
-              <span className="pc-check" aria-hidden="true">
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
-              </span>
-              {item}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="pc-actions">
-        <a href={joinHref} className="pc-join">
-          {joinLabel}<span className="pc-sr">: {title}{term ? `, ${term} plan` : ''}</span>
-        </a>
-      </div>
-    </article>
-  )
-}
 
 /** In place of a price when Cue's live prices could not be loaded. */
 function PricesLink() {
@@ -85,15 +21,17 @@ function PricesLink() {
 }
 
 /**
- * A DJ plan card, one of a set: rolling monthly or prepaid for a term. Every
- * line comes from djCardModel (lib/membershipPlans.js), so nothing here knows
+ * A plan card, one of a set: rolling monthly or prepaid for a term. Every
+ * line comes from planCardModel (lib/membershipPlans.js), so nothing here knows
  * a plan's name or price. `price` false (Cue unreachable) swaps the price
  * block for the "See current prices" link. The meter along the top shows the
  * months the plan covers out of the longest term on offer.
  */
-export function DjPlanCard({ plan, model, showPrice, meterMonths, hero, heroLabel, joinHref, joinLabel }: {
+export function PlanCard({ plan, slug, model, showPrice, meterMonths, hero, heroLabel, joinHref, joinLabel }: {
   plan: MembershipPlan
-  model: DjCardModel
+  /** The card's anchor; planSlug(plan) unless the set needs it made unique. */
+  slug?: string
+  model: PlanCardModel
   showPrice: boolean
   meterMonths: number
   hero: boolean
@@ -101,11 +39,12 @@ export function DjPlanCard({ plan, model, showPrice, meterMonths, hero, heroLabe
   joinHref: string
   joinLabel: string
 }) {
-  const titleId = `${planSlug(plan)}-title`
+  const id = slug || planSlug(plan)
+  const titleId = `${id}-title`
   const covered = Math.min(model.termMonths, meterMonths)
   const termText = model.prepaid ? `${model.termMonths} months, paid once` : 'Month to month'
   return (
-    <article id={planSlug(plan)} className={`pc-card pc-dj${hero ? ' pc-hero' : ''}`} aria-labelledby={titleId}>
+    <article id={id} className={`pc-card pc-dj${hero ? ' pc-hero' : ''}`} aria-labelledby={titleId}>
       <div className="pc-dj-top">
         <div className="pc-meter" aria-hidden="true" style={{ '--n': meterMonths } as CSSProperties}>
           {Array.from({ length: meterMonths }, (_, i) => (
@@ -175,23 +114,6 @@ export function FoundingLine({ note, remaining, cap }: { note: string | null | u
           ))}
         </div>
       )}
-    </div>
-  )
-}
-
-/** The 3-month / 6-month switch. Sticky under the nav on phones. */
-export function TermToggle({ terms, value, onChange, label }: { terms: number[]; value: number; onChange: (m: number) => void; label: string }) {
-  const at = Math.max(0, terms.indexOf(value))
-  return (
-    <div className="pc-termbar pc-termbar-sticky">
-      <div className="pc-toggle" role="group" aria-label={label} style={{ '--n': terms.length, '--at': at } as CSSProperties}>
-        <span className="pc-thumb" aria-hidden="true" />
-        {terms.map(m => (
-          <button key={m} type="button" aria-pressed={m === value} onClick={() => onChange(m)}>
-            {termLabel(m)}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }

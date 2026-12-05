@@ -34,5 +34,5 @@ export declare function memberWindowLine(memberHours: { day: number; start: stri
 export declare function windowText(w: PriceWindow, sharedDaysLabel?: string): string
 export declare function withIncludedRate(bands: PriceBand[] | null | undefined, ratePerHour: number | null | undefined): PriceBand[]
 export declare function roundPence(x: number): number
-export declare function memberPlanFor(plans: MembershipPlan[] | null | undefined, roomId: string, track?: 'dj' | 'producer'): MembershipPlan | null
+export declare function memberPlanFor(plans: MembershipPlan[] | null | undefined, roomId: string): MembershipPlan | null
 export declare function withMemberRates(rows: PriceRow[], plan: MembershipPlan | null | undefined, roomId: string): PriceRow[]

@@ -1,5 +1,5 @@
 // Creates the "Membership page" singleton in Sanity from the copy in
-// src/lib/membershipPageContent.js (taken from Cue's live membership page).
+// src/lib/membershipPageContent.js.
 //
 // Run (Node 22.18+ strips the types itself, no build step):
 //   SANITY_WRITE_TOKEN=<editor token> SANITY_STUDIO_PROJECT_ID=riowycjq npm run seed:membership-page
@@ -9,8 +9,8 @@
 //
 // Refuses to overwrite an existing singleton, so edits made in the hosted
 // studio are never lost to a re-run. Pass --force to replace it anyway.
-// Also uploads the page's two images (the Studio 4 photo in public/ and the
-// DJ photo from Studio 808's brand kit on Cue) so they can be swapped in the
+// Also uploads the page's two images (the DJ photo from Studio 808's brand
+// kit on Cue and the Studio 4 photo in public/) so they can be swapped in the
 // studio; a failed upload is reported and the page shows its local fallback.
 
 import { readFile } from 'node:fs/promises'
@@ -36,7 +36,7 @@ if (existing && !force) {
 }
 
 const IMAGES = {
-  producer: { file: new URL('../public/images/studios/studio4-production-1.jpg', import.meta.url), filename: 'studio4-production-1.jpg' },
+  studio4: { file: new URL('../public/images/studios/studio4-production-2.jpg', import.meta.url), filename: 'studio4-production-2.jpg' },
   socials: { url: 'https://assets.lumentry.app/brand/fcf37158-bb9e-4cc3-8573-f39e8cfe06b7/images/1785743735674-dj-studio-booth-green-live.jpg', filename: 'dj-studio-booth-green-live.jpg' },
 }
 
@@ -53,16 +53,16 @@ async function upload(source: { file?: URL; url?: string; filename: string }) {
   }
 }
 
-const [producerImage, socialsImage] = await Promise.all([upload(IMAGES.producer), upload(IMAGES.socials)])
+const [studio4Image, socialsImage] = await Promise.all([upload(IMAGES.studio4), upload(IMAGES.socials)])
 
 const doc = {
   ...membershipPageContent,
-  producer: { ...membershipPageContent.producer, ...(producerImage ? { image: producerImage } : {}) },
+  studio4Note: { ...membershipPageContent.studio4Note, ...(studio4Image ? { image: studio4Image } : {}) },
   socials: { ...membershipPageContent.socials, ...(socialsImage ? { image: socialsImage } : {}) },
 }
 
 await client.createOrReplace(doc)
 
 console.log(`Membership page written${existing ? ' (replaced)' : ''}.`)
-console.log(`  Images: producer ${producerImage ? 'uploaded' : 'fallback'}, socials ${socialsImage ? 'uploaded' : 'fallback'}`)
-console.log(`  Fallback tiers: ${doc.tiers.map(t => `${t.name} £${t.monthlyPrice}`).join(', ')}`)
+console.log(`  Images: Studio 4 ${studio4Image ? 'uploaded' : 'fallback'}, socials ${socialsImage ? 'uploaded' : 'fallback'}`)
+console.log(`  Fallback tiers: ${doc.tiers.map(t => t.name).join(', ')}`)

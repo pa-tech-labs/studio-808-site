@@ -4,10 +4,14 @@ import { defineType, defineField, defineArrayMember } from 'sanity'
 // pinned in the desk by sanity.config.ts. All of the page's copy lives here,
 // so it can change without a deploy.
 //
+// Studio 808 has ONE membership, for DJs and producers. Its copy lives in
+// the "Membership" group (field name `dj`, Cue's membership_type for these
+// plans; never shown on the page).
+//
 // Plan names and prices are read live from Cue (book.studio-808.com) when the
-// page loads. The Tiers below are the fallback for when Cue cannot be reached,
-// and the source of each plan's "What's included" list: a Cue tier uses the
-// list of the tier here with exactly the same name.
+// page loads. The Tiers below are the fallback for when Cue cannot be reached.
+// Each names the Cue plan it stands in for by Cue tier id, never by name, so a
+// plan renamed in Cue keeps its match.
 //
 // Headings: wrap the ending in *stars* for the serif italic tail, e.g.
 // "More than *studio time.*"
@@ -40,17 +44,18 @@ const perkCard = defineArrayMember({
         { title: 'Megaphone', value: 'megaphone' },
         { title: 'Tag', value: 'tag' },
         { title: 'Disc', value: 'disc' },
-        { title: 'Sliders', value: 'sliders' },
+        { title: 'Sliders (producers)', value: 'sliders' },
       ] },
     }),
   ],
   preview: { select: { title: 'title', subtitle: 'body' } },
 })
 
-const trackCopy = (name: 'dj' | 'producer', title: string) => defineField({
-  name,
-  title,
+const membershipCopy = defineField({
+  name: 'dj',
+  title: 'Membership',
   type: 'object',
+  description: 'The one membership, for DJs and producers.',
   options: { collapsible: true, collapsed: false },
   fields: [
     defineField({ name: 'heading', title: 'Heading', type: 'string', description: HEADING_HELP }),
@@ -59,18 +64,14 @@ const trackCopy = (name: 'dj' | 'producer', title: string) => defineField({
     defineField({ name: 'stats', title: 'Stat pills (optional)', type: 'array', of: [{ type: 'string' }] }),
     defineField({ name: 'image', title: 'Image (optional)', type: 'image', options: { hotspot: true } }),
     defineField({ name: 'imageAlt', title: 'Image description (alt text)', type: 'string' }),
-    defineField({ name: 'perksLabel', title: 'Cards label', type: 'string', description: 'e.g. Member perks, How it works' }),
-    defineField({ name: 'perks', title: 'Cards', type: 'array', of: [perkCard] }),
-    defineField({ name: 'planLabel', title: 'Plans label', type: 'string' }),
+    defineField({ name: 'perksLabel', title: 'Perk cards label', type: 'string', description: 'e.g. Member perks' }),
+    defineField({ name: 'perks', title: 'Perk cards', type: 'array', of: [perkCard], description: 'Shown two by two with four cards, three across with three, five or six. The perk lines on each plan card come from Cue, not from here.' }),
+    defineField({ name: 'planLabel', title: 'Plans label', type: 'string', description: 'e.g. Membership' }),
     defineField({ name: 'planIntro', title: 'Plans intro (optional)', type: 'text', rows: 2 }),
-    defineField({ name: 'foundingBadgeLabel', title: 'Founding badge', type: 'string', deprecated: { reason: 'No longer shown: the plans now carry one founding line, written in "Founding line" below.' }, readOnly: true }),
     defineField({ name: 'foundingPriceNote', title: 'Founding line', type: 'string', description: 'Shown once above the plans while a plan\'s founding offer is open in Cue and places remain, followed by the places left, e.g. Founding price, locked for life. Hidden once every offer is closed.' }),
-    defineField({ name: 'bestValueLabel', title: 'Best value pill', type: 'string', initialValue: 'Best value', description: 'On the one featured plan: the 6-month 8-hour plan for producers, and for DJs the plan with the lowest cost per month (a prepaid plan counts its per-month equivalent).' }),
-    defineField({ name: 'creditBackLine', title: 'Credit line on DJ plans', type: 'string', initialValue: '{credit} credit back every month, plus member rates and members-only hours', deprecated: { reason: 'No longer shown: each DJ plan now writes its own credit, rollover and discount lines from Cue.' }, readOnly: true }),
-    defineField({ name: 'compareLabel', title: 'Compare link label', type: 'string', initialValue: 'Compare plans', description: 'Under each Join button; scrolls to "What members save". Producer plans only, and only while Cue gives the room rate.' }),
+    defineField({ name: 'bestValueLabel', title: 'Best value pill', type: 'string', initialValue: 'Best value', description: 'On the plan with the lowest cost per month (a term plan counts its per-month equivalent).' }),
     defineField({ name: 'creditLine', title: 'Credit line (optional)', type: 'string', description: 'Small print under the plans. Keep it true for every plan: rollover and terms are on each plan card.' }),
-    defineField({ name: 'foundingTerms', title: 'Terms while founding places remain', type: 'text', rows: 2, description: 'Small print under the plans while a founding offer is open in Cue; hidden once every offer is closed. {months} is replaced by the minimum term on show.' }),
-    defineField({ name: 'standardTerms', title: 'Terms once founding places are gone', type: 'text', rows: 2, description: 'Small print under the producer plans. {months} is replaced by the minimum term on show. Not shown for DJ plans: each DJ plan card carries its own terms.' }),
+    defineField({ name: 'foundingTerms', title: 'Terms while founding places remain', type: 'text', rows: 2, description: 'Small print under the plans while a founding offer is open in Cue; hidden once every offer is closed.' }),
     defineField({ name: 'joinLabel', title: 'Plan button label', type: 'string', initialValue: 'Join Now' }),
     defineField({ name: 'faqLabel', title: 'FAQ label', type: 'string', initialValue: 'FAQ' }),
     defineField({ name: 'faqHeading', title: 'FAQ heading', type: 'string', description: HEADING_HELP }),
@@ -94,9 +95,9 @@ export default defineType({
   type: 'document',
   groups: [
     { name: 'top', title: 'Top of page', default: true },
-    { name: 'dj', title: 'DJ' },
-    { name: 'producer', title: 'Producer' },
+    { name: 'membership', title: 'Membership' },
     { name: 'socials', title: 'Socials block' },
+    { name: 'studio4', title: 'Studio 4 note' },
     { name: 'tiers', title: 'Tiers' },
     { name: 'seo', title: 'SEO' },
   ],
@@ -105,19 +106,16 @@ export default defineType({
     defineField({ name: 'heading', title: 'Heading', type: 'string', group: 'top', description: HEADING_HELP }),
     defineField({ name: 'intro', title: 'Intro', type: 'text', rows: 2, group: 'top' }),
     defineField({
-      name: 'selector',
-      title: 'DJ / Producer selector',
-      type: 'object',
+      name: 'audiences',
+      title: 'Who it is for',
+      type: 'array',
       group: 'top',
-      description: 'The price under each label comes from the plans.',
-      fields: [
-        defineField({ name: 'djLabel', title: 'DJ label', type: 'string', initialValue: "I'm a DJ" }),
-        defineField({ name: 'producerLabel', title: 'Producer label', type: 'string', initialValue: "I'm a producer" }),
-      ],
+      of: [perkCard],
+      description: 'Two short cards under the intro, e.g. For DJs and For producers. Text only, not buttons.',
+      validation: r => r.max(3),
     }),
 
-    { ...trackCopy('dj', 'DJ'), group: 'dj' },
-    { ...trackCopy('producer', 'Producer'), group: 'producer' },
+    { ...membershipCopy, group: 'membership' },
 
     defineField({
       name: 'socials',
@@ -125,14 +123,6 @@ export default defineType({
       type: 'object',
       group: 'socials',
       fields: [
-        defineField({
-          name: 'showFor',
-          title: 'Show for',
-          type: 'array',
-          of: [{ type: 'string' }],
-          options: { list: [{ title: 'DJ', value: 'dj' }, { title: 'Producer', value: 'producer' }], layout: 'grid' },
-          initialValue: ['dj'],
-        }),
         defineField({ name: 'eyebrow', title: 'Eyebrow', type: 'string' }),
         defineField({ name: 'heading', title: 'Heading', type: 'string', description: HEADING_HELP }),
         defineField({ name: 'body', title: 'Text', type: 'text', rows: 2 }),
@@ -142,34 +132,48 @@ export default defineType({
     }),
 
     defineField({
+      name: 'studio4Note',
+      title: 'Studio 4 note',
+      type: 'object',
+      group: 'studio4',
+      description: 'Near the end of the page: Studio 4 is not part of the membership. The button links to the Studio 4 page.',
+      fields: [
+        defineField({ name: 'eyebrow', title: 'Eyebrow', type: 'string' }),
+        defineField({ name: 'heading', title: 'Heading', type: 'string', description: HEADING_HELP }),
+        defineField({ name: 'body', title: 'Text', type: 'text', rows: 2 }),
+        defineField({ name: 'linkLabel', title: 'Link label', type: 'string', initialValue: 'See Studio 4' }),
+        defineField({ name: 'image', title: 'Image (optional)', type: 'image', options: { hotspot: true }, description: 'Leave empty for the bundled Studio 4 photo.' }),
+        defineField({ name: 'imageAlt', title: 'Image description (alt text)', type: 'string' }),
+      ],
+    }),
+
+    defineField({
       name: 'tiers',
       title: 'Tiers',
       type: 'array',
       group: 'tiers',
-      description: 'Names and prices show only when Cue cannot be reached; Cue\'s live tiers win otherwise. "What\'s included" is always taken from here for the tier with exactly the same name as Cue\'s.',
+      description: 'Shown only when Cue cannot be reached; Cue\'s live plans win otherwise. Each tier names its Cue plan by Cue tier id, so renaming a plan in Cue never breaks the match.',
       of: [
         defineArrayMember({
           type: 'object',
           name: 'tier',
           fields: [
-            defineField({
-              name: 'track',
-              title: 'Track',
-              type: 'string',
-              options: { list: [{ title: 'DJ', value: 'dj' }, { title: 'Producer', value: 'producer' }], layout: 'radio' },
-              validation: r => r.required(),
-            }),
-            defineField({ name: 'name', title: 'Name (exactly as in Cue)', type: 'string', validation: r => r.required() }),
-            defineField({ name: 'monthlyPrice', title: 'Monthly price (£)', type: 'number', validation: r => r.required().positive() }),
-            defineField({ name: 'foundingPrice', title: 'Founding price (£, DJ only)', type: 'number', validation: r => r.positive() }),
-            defineField({ name: 'monthlyCredit', title: 'Monthly booking credit (£, DJ only)', type: 'number', description: 'Used only when Cue cannot be reached; Cue\'s monthly credit wins otherwise.', validation: r => r.positive() }),
-            defineField({ name: 'hoursPerMonth', title: 'Hours per month', type: 'number', initialValue: 0, validation: r => r.min(0) }),
+            defineField({ name: 'cueTierId', title: 'Cue tier id', type: 'string', description: 'The plan\'s id in Cue (membership_tiers.id). Used to match this tier\'s founding price to Cue\'s plan.' }),
+            defineField({ name: 'name', title: 'Name', type: 'string', description: 'Shown only while Cue is unreachable.', validation: r => r.required() }),
+            defineField({ name: 'monthlyPrice', title: 'Monthly price (£)', type: 'number', description: 'Monthly plans. A term plan works its monthly figure out from the term price.', validation: r => r.positive() }),
+            defineField({ name: 'foundingPrice', title: 'Founding price (£, monthly plans only)', type: 'number', validation: r => r.positive() }),
+            defineField({ name: 'monthlyCredit', title: 'Monthly booking credit (£)', type: 'number', description: 'Used only when Cue cannot be reached; Cue\'s monthly credit wins otherwise.', validation: r => r.positive() }),
             defineField({ name: 'commitmentMonths', title: 'Minimum term (months)', type: 'number', initialValue: 0, validation: r => r.min(0) }),
+            defineField({ name: 'termMonths', title: 'Term length (months, term plans only)', type: 'number', description: 'Set this and the term price for a plan paid upfront for a fixed term.', validation: r => r.integer().min(1) }),
+            defineField({ name: 'termPrice', title: 'Term price (£, term plans only)', type: 'number', validation: r => r.positive() }),
+            defineField({ name: 'creditRollover', title: 'Unused credit rolls over (term plans only)', type: 'boolean', initialValue: false }),
             defineField({ name: 'included', title: "What's included", type: 'array', of: [{ type: 'string' }] }),
+            defineField({ name: 'track', title: 'Track', type: 'string', hidden: true, deprecated: { reason: 'One membership now. Tiers saved with a producer track are ignored.' }, readOnly: true }),
+            defineField({ name: 'hoursPerMonth', title: 'Hours per month', type: 'number', hidden: true, deprecated: { reason: 'Hours plans are retired.' }, readOnly: true }),
           ],
           preview: {
-            select: { title: 'name', price: 'monthlyPrice', track: 'track' },
-            prepare: ({ title, price, track }) => ({ title, subtitle: `${track === 'producer' ? 'Producer' : 'DJ'} · £${price ?? '?'}/mo` }),
+            select: { title: 'name', price: 'monthlyPrice', months: 'termMonths', termPrice: 'termPrice' },
+            prepare: ({ title, price, months, termPrice }) => ({ title, subtitle: months && termPrice ? `£${termPrice} for ${months} months` : `£${price ?? '?'}/mo` }),
           },
         }),
       ],

@@ -139,12 +139,12 @@ export function roundPence(x) {
 }
 
 /**
- * The plan whose member rates a room's card shows: the cheapest plan of the
- * track (per month) that Cue sends member rates for in this room. Null when
+ * The plan whose member rates a room's card shows: the cheapest membership
+ * plan (per month) that Cue sends member rates for in this room. Null when
  * none does.
  */
-export function memberPlanFor(plans, roomId, track = 'dj') {
-  const covering = (plans ?? []).filter(p => p?.track === track && (p.memberRates ?? []).some(r => r.roomId === roomId))
+export function memberPlanFor(plans, roomId) {
+  const covering = (plans ?? []).filter(p => (p?.memberRates ?? []).some(r => r.roomId === roomId))
   if (covering.length === 0) return null
   return covering.reduce((a, b) => (b.monthlyPrice < a.monthlyPrice ? b : a))
 }
@@ -203,7 +203,7 @@ export function fillMinHours(text, minHours) {
  * "Every day, 02:00 to 04:00" when every gated day shares a window, else the
  * windows joined ("Weekdays 02:00 to 04:00, Sat 01:00 to 05:00"). Empty when
  * the room has no hours gated to that type. Studios 1 to 3 gate 02:00 to
- * 04:00 to DJ members every night.
+ * 04:00 to members every night.
  */
 export function memberWindowLine(memberHours, type) {
   const byWindow = new Map()

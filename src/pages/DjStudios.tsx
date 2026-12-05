@@ -9,7 +9,8 @@ import { RoomFit, RoomPrices, SpecGrid, StickyBook, type StickyRoom } from '../c
 import { roomPositioning } from '../config/roomPositioning.js'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { roomPricingFor } from '../hooks/useRoomPricing'
-import { formatPounds } from '../lib/membershipPlans.js'
+import { MEMBERSHIP_TYPE, formatPounds } from '../lib/membershipPlans.js'
+import { MEMBERSHIP_PATH } from '../lib/links'
 import { fromPrice, fromPriceLine, memberPlanFor, memberWindowLine, minimumText, priceRows, sharedDays, withMemberRates } from '../lib/roomPricing.js'
 import { getStudios, formatPrice, sanityImageUrl, type SanityStudio } from '../lib/sanity'
 import { roomBookingUrl } from '../lib/roomBookingUrl.js'
@@ -164,10 +165,10 @@ export default function DjStudios() {
   const { plans } = useMembershipData()
   const rooms = useMemo(() => studios.map(s => {
     const pricing = roomPricingFor(plans, s.room)
-    // DJ member rates from the cheapest DJ plan Cue prices this room for:
-    // Cue's own member_price_per_hour, combined the way checkout charges it.
+    // Member rates from the cheapest membership plan Cue prices this room
+    // for: Cue's own member_price_per_hour, combined the way checkout charges it.
     const roomId = pricing.room?.id ?? ''
-    const plan = roomId && plans?.source === 'cue' ? memberPlanFor(plans.plans, roomId, 'dj') : null
+    const plan = roomId && plans?.source === 'cue' ? memberPlanFor(plans.plans, roomId) : null
     const rows = withMemberRates(priceRows(pricing.bands), plan, roomId)
     const memberRates = rows.map(r => r.member).filter((m): m is number => m != null)
     const minHours = pricing.minBookingHours ?? s.minimumHours
@@ -179,12 +180,12 @@ export default function DjStudios() {
       from,
       minHours,
       priceLine: fromPriceLine(pricing.bands, minHours) || s.price,
-      membersWhen: memberWindowLine(pricing.room?.memberHours, 'dj'),
+      membersWhen: memberWindowLine(pricing.room?.memberHours, MEMBERSHIP_TYPE),
       members: memberRates.length > 0 ? {
         from: Math.min(...memberRates),
-        label: 'DJ members',
+        label: 'Members',
         saveLine: plan?.discountPercent ? `Members save ${plan.discountPercent}% on every booking` : '',
-        href: '/membership?type=dj',
+        href: MEMBERSHIP_PATH,
       } : null,
     }
   }), [studios, plans])
@@ -274,7 +275,7 @@ export default function DjStudios() {
                     minimum={minimumText(s.minHours)}
                     level={3}
                     members={s.members}
-                    membersOnly={s.membersWhen ? { when: s.membersWhen, who: 'DJ members only', href: '/membership?type=dj' } : null}
+                    membersOnly={s.membersWhen ? { when: s.membersWhen, href: MEMBERSHIP_PATH } : null}
                   />
                 ) : (
                   <p className="rh-meta" style={{ margin: 0 }}>{s.price}</p>
@@ -303,7 +304,7 @@ export default function DjStudios() {
         </article>
       ))}
 
-      <MembershipTeaser track="dj" />
+      <MembershipTeaser />
       <StickyBook rooms={stickyRooms} />
     </>
   )

@@ -2,85 +2,62 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  foundingSummary, heroPlanKey, mapCueTiers, parseFoundingStatus, pickTerm, planDisplayName, planSlug, planTerms,
-  planValue, termLabel, creditBackLine,
-} from './membershipPlans.js'
+import { foundingSummary, heroPlanKey, mapCueTiers, meterMonths, parseFoundingStatus, planSlug, planSlugs } from './membershipPlans.js'
 
-// Cue's live tiers (2026-10-04), trimmed to the fields the cards read.
-const PLANS = mapCueTiers({
-  tiers: [
-    { id: 'dj', name: '808 DJ', monthly_price: 25, hours_per_month: 0, commitment_months: 0, membership_type: 'dj', monthly_credit_pence: 2500 },
-    { id: 'resident', name: '808 Resident', monthly_price: 50, hours_per_month: 0, commitment_months: 0, membership_type: 'dj', monthly_credit_pence: 5000 },
-    { id: 'p8-3', name: 'Producer Membership - 8hrs/mo (3 Month)', monthly_price: 160, hours_per_month: 8, commitment_months: 3, membership_type: 'producer' },
-    { id: 'p16-3', name: 'Producer Membership - 16hrs/mo (3 Month)', monthly_price: 260, hours_per_month: 16, commitment_months: 3, membership_type: 'producer' },
-    { id: 'p8-6', name: 'Producer Membership - 8hrs/mo (6 Month)', monthly_price: 100, hours_per_month: 8, commitment_months: 6, membership_type: 'producer' },
-    { id: 'p16-6', name: 'Producer Membership - 16hrs/mo (6 Month)', monthly_price: 200, hours_per_month: 16, commitment_months: 6, membership_type: 'producer' },
-  ],
-})
+// Cue's live tiers (2026-12-05), trimmed to the fields the cards read, plus
+// a retired producer plan and an invite-only tier that must never show.
+const TIERS = [
+  { id: 'rolling', name: '808 DJ', monthly_price: 25, membership_type: 'dj', monthly_credit_pence: 2500 },
+  { id: 't3', name: '808 DJ - 3 Months', monthly_price: 25, membership_type: 'dj', monthly_credit_pence: 2500, billing_model: 'prepaid_term', term_months: 3, term_price_pence: 7500 },
+  { id: 't6', name: '808 DJ - 6 Months', monthly_price: 22, membership_type: 'dj', monthly_credit_pence: 2500, billing_model: 'prepaid_term', term_months: 6, term_price_pence: 13200, per_month_equivalent_pence: 2200 },
+  { id: 'p8-6', name: 'Producer Membership - 8hrs/mo (6 Month)', monthly_price: 100, hours_per_month: 8, commitment_months: 6, membership_type: 'producer' },
+  { id: 'creators', name: '808 Creators', monthly_price: 0, membership_type: 'custom' },
+]
+const PLANS = mapCueTiers({ tiers: TIERS })
 const plan = key => PLANS.find(p => p.key === key)
-const FOUNDING = parseFoundingStatus({ cap: 15, remaining: 6, prices: { '808 DJ': 2000, '808 Resident': 4500 }, producer: { cap: 3, remaining: 2 } })
 
-test('planDisplayName builds producer titles from the hours and keeps DJ names', () => {
-  assert.equal(planDisplayName(plan('p8-6')), '8 hours a month')
-  assert.equal(planDisplayName(plan('p16-3')), '16 hours a month')
-  assert.equal(planDisplayName(plan('resident')), '808 Resident')
-  assert.equal(planDisplayName(null), '')
+test('only the membership\'s plans become cards: no producer or invite-only tiers', () => {
+  assert.deepEqual(PLANS.map(p => p.key), ['rolling', 't3', 't6'])
 })
 
-test('termLabel is a pill for a minimum term and empty without one', () => {
-  assert.equal(termLabel(6), '6-month')
-  assert.equal(termLabel(0), '')
-})
-
-test('planSlug gives every tier a distinct anchor', () => {
-  assert.equal(planSlug(plan('p8-6')), 'plan-producer-8h-6m')
-  assert.equal(planSlug(plan('resident')), 'plan-dj-808-resident')
+test('planSlug anchors come from billing, never the name, and are distinct', () => {
+  assert.equal(planSlug(plan('rolling')), 'plan-monthly')
+  assert.equal(planSlug(plan('t3')), 'plan-3-months')
+  assert.equal(planSlug(plan('t6')), 'plan-6-months')
+  assert.equal(planSlug({ ...plan('rolling'), commitmentMonths: 3 }), 'plan-3-month-minimum')
   assert.equal(new Set(PLANS.map(planSlug)).size, PLANS.length)
+  const renamed = mapCueTiers({ tiers: TIERS.map(t => ({ ...t, name: t.name.replace('808 DJ', '808 Member') })) })
+  assert.deepEqual(renamed.map(planSlug), PLANS.map(planSlug))
+  assert.equal(planSlug(null), '')
 })
 
-test('planTerms and pickTerm: producers default to the longest term, a valid request wins', () => {
-  assert.deepEqual(planTerms(PLANS, 'producer'), [3, 6])
-  assert.deepEqual(planTerms(PLANS, 'dj'), [0])
-  assert.equal(pickTerm(PLANS, 'producer', null), 6)
-  assert.equal(pickTerm(PLANS, 'producer', '3'), 3)
-  assert.equal(pickTerm(PLANS, 'producer', '12'), 6, 'an unknown term falls back')
-  assert.equal(pickTerm([], 'producer', '3'), 0)
+test('planSlugs keeps anchors unique when two plans share a billing shape', () => {
+  const second = { ...plan('rolling'), key: 'rolling-2', monthlyPrice: 50 }
+  assert.deepEqual([...planSlugs([...PLANS, second]).entries()], [
+    ['rolling', 'plan-monthly'], ['rolling-2', 'plan-monthly-2'], ['t3', 'plan-3-months'], ['t6', 'plan-6-months'],
+  ])
 })
 
-test('heroPlanKey picks the 6-month 8-hour producer plan and the entry DJ plan', () => {
-  assert.equal(heroPlanKey(PLANS, 'producer'), 'p8-6')
-  assert.equal(heroPlanKey(PLANS, 'dj'), 'dj')
-  assert.equal(heroPlanKey([], 'dj'), null)
+test('heroPlanKey picks the lowest per-month cost, the longer term on a tie', () => {
+  assert.equal(heroPlanKey(PLANS), 't6')
+  assert.equal(heroPlanKey(PLANS.filter(p => p.key !== 't6')), 't3', '£25 a month either way: the 3-month term wins the tie')
+  assert.equal(heroPlanKey([]), null)
 })
 
-test('heroPlanKey falls back to the lowest hourly rate when there is no 6-month 8-hour plan', () => {
-  const without = PLANS.filter(p => p.key !== 'p8-6')
-  assert.equal(heroPlanKey(without, 'producer'), 'p16-6')
+test('heroPlanKey counts an open founding price, found by tier id', () => {
+  const founding = parseFoundingStatus({ cap: 15, remaining: 6, plans: [{ id: 'rolling', founding_offer_open: true, founding_price_pence: 2000 }] })
+  assert.equal(heroPlanKey(PLANS, founding), 'rolling')
 })
 
-test('planValue: producer plans show their own hourly price, with no saving against a public rate', () => {
-  assert.deepEqual(planValue(plan('p8-6')), { perHour: 12.5, credit: null })
-  assert.deepEqual(planValue(plan('p16-3')), { perHour: 16.25, credit: null })
-})
-
-test('planValue: DJ plans show the monthly credit from Cue, never a hardcoded figure', () => {
-  assert.deepEqual(planValue(plan('dj')), { perHour: null, credit: 25 })
-  assert.deepEqual(planValue(plan('resident')), { perHour: null, credit: 50 })
-  assert.deepEqual(planValue({ ...plan('dj'), monthlyCredit: null }), { perHour: null, credit: null })
-})
-
-test('creditBackLine fills {credit} and hides with no credit', () => {
-  assert.equal(creditBackLine(null, 25), '£25 credit back every month, plus member rates and members-only hours')
-  assert.equal(creditBackLine('{credit} back, monthly', 50), '£50 back, monthly')
-  assert.equal(creditBackLine('{credit} back', 12.5), '£12.50 back')
-  assert.equal(creditBackLine(null, null), '')
-  assert.equal(creditBackLine(null, 0), '')
+test('meterMonths is the longest term on offer, at least 1', () => {
+  assert.equal(meterMonths(PLANS), 6)
+  assert.equal(meterMonths([plan('rolling')]), 1)
+  assert.equal(meterMonths([]), 1)
 })
 
 test('mapCueTiers reads monthly_credit_pence as pounds', () => {
-  assert.equal(plan('dj').monthlyCredit, 25)
-  assert.equal(plan('p8-6').monthlyCredit, null)
+  assert.equal(plan('rolling').monthlyCredit, 25)
+  assert.equal(mapCueTiers({ tiers: [{ ...TIERS[0], monthly_credit_pence: null }] })[0].monthlyCredit, null)
 })
 
 test('foundingSummary: one line with a count and places taken, never a made-up count', () => {

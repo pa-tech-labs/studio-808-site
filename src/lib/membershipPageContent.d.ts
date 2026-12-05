@@ -1,4 +1,4 @@
-import type { StoredTier, Track } from './membershipPlans.js'
+import type { StoredTier } from './membershipPlans.js'
 
 /** A Sanity image with an asset reference. */
 export interface MembershipImage {
@@ -12,7 +12,7 @@ export interface PerkCard { _key?: string; title?: string | null; body?: string 
 
 export interface JoinCta { heading?: string | null; body?: string | null; buttonLabel?: string | null }
 
-/** Copy for one track (DJ or producer). */
+/** The membership's copy (the singleton's `dj` field). */
 export interface TrackCopy {
   heading?: string | null
   intro?: string | null
@@ -24,14 +24,10 @@ export interface TrackCopy {
   perks?: PerkCard[] | null
   planLabel?: string | null
   planIntro?: string | null
-  foundingBadgeLabel?: string | null
   foundingPriceNote?: string | null
   bestValueLabel?: string | null
-  compareLabel?: string | null
-  creditBackLine?: string | null
   creditLine?: string | null
   foundingTerms?: string | null
-  standardTerms?: string | null
   joinLabel?: string | null
   faqLabel?: string | null
   faqHeading?: string | null
@@ -46,14 +42,21 @@ export interface MembershipPageContent {
   eyebrow?: string | null
   heading?: string | null
   intro?: string | null
-  selector?: { djLabel?: string | null; producerLabel?: string | null } | null
+  /** Who the membership is for, in place of the old DJ / producer picker. */
+  audiences?: PerkCard[] | null
   dj?: TrackCopy | null
-  producer?: TrackCopy | null
   socials?: {
-    showFor?: Track[] | null
     eyebrow?: string | null
     heading?: string | null
     body?: string | null
+    image?: MembershipImage | null
+    imageAlt?: string | null
+  } | null
+  studio4Note?: {
+    eyebrow?: string | null
+    heading?: string | null
+    body?: string | null
+    linkLabel?: string | null
     image?: MembershipImage | null
     imageAlt?: string | null
   } | null
