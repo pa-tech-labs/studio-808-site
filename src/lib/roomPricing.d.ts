@@ -36,3 +36,5 @@ export declare function withIncludedRate(bands: PriceBand[] | null | undefined, 
 export declare function roundPence(x: number): number
 export declare function memberPlanFor(plans: MembershipPlan[] | null | undefined, roomId: string): MembershipPlan | null
 export declare function withMemberRates(rows: PriceRow[], plan: MembershipPlan | null | undefined, roomId: string): PriceRow[]
+export declare const MONTHLY_MEMBER_RATES_LINE: string
+export declare function memberSavingsLines(plans: MembershipPlan[] | null | undefined, roomId: string): { heading: string; note: string }

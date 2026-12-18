@@ -79,6 +79,7 @@
 .rp-members-from { margin: 8px 0 0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; font-weight: 600; color: var(--s8-coral-text); font-variant-numeric: tabular-nums; }
 .rp-note { margin: 4px 0 0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; color: rgba(240,237,232,0.78); }
 .rp-save { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid rgba(240,237,232,0.08); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: #f0ede8; }
+.rp-save-note { display: block; margin-top: 6px; font-size: 14px; font-weight: 400; line-height: 1.5; color: rgba(240,237,232,0.72); }
 .rp-save a { font-size: 14px; font-weight: 700; color: var(--s8-coral-text); text-decoration: underline; text-underline-offset: 4px; }
 .rp-save a:focus-visible { outline: 2px solid #f0ede8; outline-offset: 3px; }
 .rp-save + .rp-members { margin-top: 10px; padding-top: 0; border-top: 0; }
