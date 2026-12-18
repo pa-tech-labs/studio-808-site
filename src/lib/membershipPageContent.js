@@ -44,7 +44,7 @@ export const membershipPageContent = {
       card('featured', 'Get featured', 'Get the chance to be featured on our socials, with your social posts reshared and collaborated on by the Studio 808 accounts.', 'megaphone'),
       card('discounts', 'Member-only discounts', 'Exclusive promos and discounts that non-members never get, on top of your member rates.', 'tag'),
       card('studio-2', 'Make beats in Studio 2', 'Member rates in Studio 2 for beats, sketches and ideas. Bring your laptop and plug in.', 'sliders'),
-      card('whatsapp', 'Priority WhatsApp support', 'Message the studio on WhatsApp and members get answered first.', 'megaphone'),
+      card('whatsapp', 'Priority WhatsApp support', 'Message the studio on WhatsApp and members get answered first.', 'chat'),
     ],
     planLabel: 'Membership',
     planIntro: '',

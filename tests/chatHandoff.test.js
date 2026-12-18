@@ -1,8 +1,9 @@
 // Run: npm test
 //
 // The chat widget's "Message the team" handoff must reach the team through the
-// Contact page's own Cue form, in the same shape, and the chat must no longer
-// send anyone to the members-only WhatsApp line or to admin@.
+// Contact page's own Cue form, in the same shape, and the chat must never
+// send anyone to WhatsApp or to admin@ (it may name priority WhatsApp support
+// as a membership perk).
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -46,17 +47,43 @@ test('the widget posts to the Contact page form through cueForm.js, with the gua
   assert.equal(CONTACT_FORM_ID, '47a08cea-a18e-442d-8c4d-16cd07255ba3')
 })
 
-test('no WhatsApp number, wa.me link or admin@ address remains in the chat', () => {
+/**
+ * What the chat must never say about WhatsApp: a number or wa.me link, or an
+ * instruction to message the studio on WhatsApp. Naming priority WhatsApp
+ * support as a membership perk is allowed.
+ */
+function whatsappContactProblems(src) {
+  const problems = []
+  if (/wa\.me|api\.whatsapp\.com|7348|(?:\+44\s?|\b0)7\d{3}\s?\d{3}\s?\d{3}/.test(src)) problems.push('a WhatsApp number or link')
+  if (/\b(message|text|contact|reach|ping|write to|drop)\b[^.\n]{0,40}\b(on|via|over|through|by)\s+WhatsApp\b/i.test(src)
+    || /\bWhatsApp\s+(us|me|the studio|the team)\b/i.test(src)) problems.push('an instruction to use WhatsApp')
+  return problems
+}
+
+test('the chat names priority WhatsApp support as a perk, with no WhatsApp contact route or admin@', () => {
+  assert.ok(!/whatsapp/i.test(CHAT_WIDGET), 'ChatWidget.tsx still mentions WhatsApp')
+  assert.match(CHAT_API, /priority WhatsApp support/)
+  assert.deepEqual(whatsappContactProblems(CHAT_API), [])
   for (const [name, src] of [['ChatWidget.tsx', CHAT_WIDGET], ['api/chat.js', CHAT_API]]) {
-    for (const banned of ['wa.me', '7348', 'admin@studio-808.com']) {
-      assert.ok(!src.includes(banned), `${name} still contains ${banned}`)
-    }
-    assert.ok(!/whatsapp/i.test(src), `${name} still mentions WhatsApp`)
+    assert.ok(!src.includes('admin@studio-808.com'), `${name} still contains admin@studio-808.com`)
   }
   assert.ok(!/few hours/.test(CHAT_API), 'no response time promised')
   assert.match(CHAT_API, /info@studio-808\.com/)
   assert.match(CHAT_API, /Message the team/)
   assert.match(CHAT_API, /Never say or suggest that you have passed on/)
+})
+
+test('the WhatsApp check fails on a WhatsApp number or link', () => {
+  for (const bad of ['WhatsApp us on 07700 900123.', 'Priority WhatsApp support: +44 7700 900123', 'https://wa.me/447700900123', 'Call 07700900123']) {
+    assert.ok(whatsappContactProblems(bad).includes('a WhatsApp number or link'), bad)
+  }
+})
+
+test('the WhatsApp check fails on a "message us on WhatsApp" instruction', () => {
+  for (const bad of ['Message us on WhatsApp and we will help.', 'You can message the studio on WhatsApp.', 'Just WhatsApp the team.', 'Contact the team via WhatsApp']) {
+    assert.ok(whatsappContactProblems(bad).includes('an instruction to use WhatsApp'), bad)
+  }
+  assert.deepEqual(whatsappContactProblems('Members get priority WhatsApp support (members get answered first).'), [])
 })
 
 test('the system prompt keeps the door code and session extension answers', () => {
