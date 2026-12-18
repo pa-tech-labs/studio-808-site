@@ -2,6 +2,8 @@
 // Set ANTHROPIC_API_KEY, VITE_SANITY_PROJECT_ID, VITE_SANITY_DATASET in Vercel env vars.
 
 import { roomBookingUrl } from '../src/lib/roomBookingUrl.js';
+import { chatPlanLines, FALLBACK_PLAN_LINES } from '../src/lib/chatMembership.js';
+import { tiersUrl } from '../src/lib/membershipPlans.js';
 
 const STATIC_STUDIO_INFO = `
 Studio 1 — Performer (DJ)
@@ -71,7 +73,7 @@ function buildPromptFromStudios(studios) {
   }).join('\n');
 }
 
-function buildSystemPrompt(studioInfo) {
+function buildSystemPrompt(studioInfo, planLines = FALLBACK_PLAN_LINES) {
   return `You are the Studio 808 assistant — a friendly, knowledgeable helper for Studio 808, a professional recording and DJ studio complex in Chelmsford, Essex, UK.
 
 ABOUT STUDIO 808
@@ -87,12 +89,15 @@ THE STUDIOS
 ${studioInfo}
 
 MEMBERSHIP
-- Studio 808 has one membership, for DJs and producers alike. There is no separate DJ or producer membership.
-- Members get booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours, member events and the chance to be featured on the Studio 808 socials.
+- Studio 808 has one membership, called 808 Member, for DJs and producers alike. There is no separate DJ or producer membership.
+- The plans:
+${planLines}
+- Every member gets members-only late-night hours, the chance to play at 808 events, the chance to be featured on the Studio 808 socials, and priority WhatsApp support (members get answered first).
+- WhatsApp support is a perk to describe, not a contact route. Never give out a phone or WhatsApp number, and never suggest WhatsApp for an enquiry. For any enquiry, follow REACHING THE TEAM below.
+- There is no founding offer and no plan includes a free session. Do not mention either.
 - DJs mostly use Studios 1 and 3. Producers use Studio 2 for beats, sketches and ideas.
-- There is a monthly rolling plan and prepaid term plans. The current plans and prices are on https://www.studio-808.com/membership, and people join at https://book.studio-808.com/membership.
+- The plans are on https://www.studio-808.com/membership, and people join at https://book.studio-808.com/membership.
 - Studio 4 is not part of the membership. It is booked separately with the in-house engineer, or room-only on request.
-- Do not quote membership prices or plan names: they change. Point people to the membership page for them.
 
 BOOKING PROCESS
 1. Go to https://book.studio-808.com
@@ -132,17 +137,33 @@ let _cachedPrompt = null;
 let _cacheTime = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
+/** The membership plan lines from Cue's live tiers feed, or the hard-coded fallback. */
+async function getPlanLines() {
+  try {
+    const res = await fetch(tiersUrl(), { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error(`Cue responded ${res.status}`);
+    const lines = chatPlanLines(await res.json());
+    if (!lines) throw new Error('Cue sent no membership plans');
+    return lines;
+  } catch (err) {
+    console.error('[chat] Cue tiers fetch failed, using hard-coded plans:', err.message);
+    return FALLBACK_PLAN_LINES;
+  }
+}
+
 async function getSystemPrompt() {
   const now = Date.now();
   if (_cachedPrompt && now - _cacheTime < CACHE_TTL) {
     return _cachedPrompt;
   }
 
+  const planLines = await getPlanLines();
+
   const projectId = process.env.VITE_SANITY_PROJECT_ID;
   const dataset = process.env.VITE_SANITY_DATASET || 'production';
 
   if (!projectId) {
-    _cachedPrompt = buildSystemPrompt(STATIC_STUDIO_INFO);
+    _cachedPrompt = buildSystemPrompt(STATIC_STUDIO_INFO, planLines);
     _cacheTime = now;
     return _cachedPrompt;
   }
@@ -157,11 +178,11 @@ async function getSystemPrompt() {
     if (!res.ok) throw new Error(`Sanity responded ${res.status}`);
 
     const { result: studios } = await res.json();
-    _cachedPrompt = buildSystemPrompt(buildPromptFromStudios(studios));
+    _cachedPrompt = buildSystemPrompt(buildPromptFromStudios(studios), planLines);
     _cacheTime = now;
   } catch (err) {
     console.error('[chat] Sanity fetch failed, using static fallback:', err.message);
-    _cachedPrompt = buildSystemPrompt(STATIC_STUDIO_INFO);
+    _cachedPrompt = buildSystemPrompt(STATIC_STUDIO_INFO, planLines);
     _cacheTime = now;
   }
 

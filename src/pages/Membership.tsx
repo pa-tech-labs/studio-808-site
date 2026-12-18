@@ -22,7 +22,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import SEO from '../components/SEO'
 import Headline from '../components/Headline'
-import { FoundingLine, PlanCard, PlanFootnote } from '../components/PlanCards'
+import { PlanCard, PlanFootnote } from '../components/PlanCards'
 import { useFoundingStatus, type FoundingStatus } from '../hooks/useFoundingStatus'
 import { ACCENT, BG, BORDER, BORDER_SM, F_BODY, F_HEAD, MUTED, MUTED_LT, SURF, TEXT, sectionLabel } from '../styles'
 import Reveal from '../components/Reveal'
@@ -32,7 +32,7 @@ import { membershipPageContent, type MembershipImage, type MembershipPageContent
 import { teaserPriceLine } from '../lib/membershipTeaser.js'
 import { fillMinHours } from '../lib/roomPricing.js'
 import { STUDIO_4_PATH } from '../config/roomPositioning.js'
-import { formatPounds, heroPlanKey, isPrepaid, joinUrl, meterMonths, planCardModel, planSlugs, showsFounding, sortPlans, type MembershipPlan } from '../lib/membershipPlans.js'
+import { formatPounds, heroPlanKey, isPrepaid, joinUrl, meterMonths, planCardModel, planSlugs, sortPlans, type MembershipPlan } from '../lib/membershipPlans.js'
 
 const HERO_IMAGE = '/images/studios/studio3-prodj-2.jpg'
 const FALLBACK_IMAGES = {
@@ -117,7 +117,7 @@ export default function Membership() {
                   <div className="mp-perks" data-count={perks.length}>
                     {perks.map((p, i) => (
                       <Reveal key={p._key ?? p.title ?? i} index={i}>
-                        <PerkCardView index={i} icon={p.icon} title={p.title} body={fillMinHours(p.body, plans?.minBookingHours)} />
+                        <PerkCardView index={i} icon={perkIcon(p)} title={p.title} body={fillMinHours(p.body, plans?.minBookingHours)} />
                       </Reveal>
                     ))}
                   </div>
@@ -360,15 +360,13 @@ function PlanList({ plans, copy, founding }: {
   const live = plans.source === 'cue'
   const f: FoundingStatus | null = live ? founding : null
   const heroKey = heroPlanKey(list, f)
-  const isFounding = live && showsFounding(list, f)
   const months = meterMonths(list)
   const slugs = planSlugs(list)
 
   // Rolling first, then prepaid terms by length, each card carrying its own
-  // terms line, so the footnote holds only the founding terms and the credit line.
+  // terms line, so the footnote holds only the credit line.
   return (
     <div className="pc-scope pc-fade">
-      <FoundingLine note={isFounding ? copy.foundingPriceNote : null} remaining={founding.remaining} cap={founding.cap} />
       <div className="pc-set" data-count={list.length}>
         {list.map((p, i) => (
           <Reveal key={p.key} index={i}>
@@ -386,7 +384,7 @@ function PlanList({ plans, copy, founding }: {
           </Reveal>
         ))}
       </div>
-      <PlanFootnote lines={[isFounding ? copy.foundingTerms : '', copy.creditLine]} />
+      <PlanFootnote lines={[copy.creditLine]} />
     </div>
   )
 }
@@ -404,12 +402,21 @@ function HeroHeading({ text }: { text: string }) {
   )
 }
 
+/**
+ * A perk card's icon. The WhatsApp perk (key "whatsapp") always gets the chat
+ * bubble, even when Sanity still sends "megaphone" for it.
+ */
+function perkIcon(p: { _key?: string; icon?: string | null }): string | null | undefined {
+  return p._key === 'whatsapp' ? 'chat' : p.icon
+}
+
 const ICON_PATHS: Record<string, ReactNode> = {
   mic: <><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8" /></>,
   megaphone: <><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z" /><path d="M17 8a5 5 0 0 1 0 8M7 14l1 5h3l-1-5" /></>,
   tag: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
   disc: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="2" /></>,
   sliders: <><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>,
+  chat: <><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.6-5.1A8.4 8.4 0 1 1 21 11.5z" /></>,
 }
 
 function Icon({ name, size = 22, color }: { name: string; size?: number; color: string }) {

@@ -6,7 +6,7 @@
 // one block.
 
 import { membershipPageContent } from './membershipPageContent.js'
-import { formatPounds, foundingPriceFor, heroPlanKey, joinUrl, showsFounding, sortPlans } from './membershipPlans.js'
+import { formatPounds, foundingPriceFor, heroPlanKey, joinUrl, sortPlans } from './membershipPlans.js'
 import { fillMinHours } from './roomPricing.js'
 
 const PERK_COUNT = 3
@@ -60,9 +60,8 @@ export function teaserModel({ content, plans, founding, minBookingHours = null, 
   const c = content ?? membershipPageContent
   const fallback = membershipPageContent.dj
   const copy = c.dj ?? fallback
-  // Nothing founding without Cue's live plans, or once no plan's offer is open.
+  // Cue's founding prices count only with its live plans.
   const f = source === 'cue' ? founding : null
-  const isFounding = source === 'cue' && showsFounding(plans, f)
   return {
     eyebrow: c.eyebrow || membershipPageContent.eyebrow,
     heading: copy.heading || fallback.heading,
@@ -71,20 +70,10 @@ export function teaserModel({ content, plans, founding, minBookingHours = null, 
     creditLine: copy.creditLine || '',
     // {minHours} in a perk is Cue's minimum booking length ("2 hours").
     perks: teaserPerks(copy, plans).map(p => ({ title: fillMinHours(p.title, minBookingHours), body: fillMinHours(p.body, minBookingHours) })),
-    // The one founding line, as on /membership: the note, then the places left.
-    founding: {
-      show: isFounding && Boolean(copy.foundingPriceNote),
-      note: copy.foundingPriceNote || '',
-      remaining: founding?.remaining ?? null,
-      cap: founding?.cap ?? 15,
-    },
     /** The plan the block shows as a card: /membership's "Best value" plan. */
     heroKey: heroPlanKey(plans, f),
-    /** Whether the founding terms show under the card. */
-    isFounding,
     livePrices: source === 'cue',
     bestValueLabel: copy.bestValueLabel || fallback.bestValueLabel,
-    foundingTerms: copy.foundingTerms || '',
     planJoinLabel: copy.joinLabel || 'Join Now',
     seeHref: MEMBERSHIP_PATH,
     joinHref: joinUrl(),

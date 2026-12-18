@@ -24,10 +24,8 @@ export interface TrackCopy {
   perks?: PerkCard[] | null
   planLabel?: string | null
   planIntro?: string | null
-  foundingPriceNote?: string | null
   bestValueLabel?: string | null
   creditLine?: string | null
-  foundingTerms?: string | null
   joinLabel?: string | null
   faqLabel?: string | null
   faqHeading?: string | null

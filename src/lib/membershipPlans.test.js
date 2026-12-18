@@ -240,7 +240,7 @@ test('the bundled copy is one membership: no producer track, picker or hours', (
   assert.equal(c.producer, undefined)
   assert.equal(c.selector, undefined)
   const text = JSON.stringify(c)
-  for (const gone of ['I\'m a producer', 'Studio 4 only', 'WhatsApp', 'hours a month', 'Producer Membership', 'Two memberships']) {
+  for (const gone of ['I\'m a producer', 'Studio 4 only', 'hours a month', 'Producer Membership', 'Two memberships']) {
     assert.ok(!text.includes(gone), gone)
   }
   assert.equal(c.dj.planLabel, 'Membership')

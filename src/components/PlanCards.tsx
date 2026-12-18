@@ -1,13 +1,11 @@
 // Membership plan cards, shared by /membership and the DJ Studios page's
-// membership block: the card, the one founding line per view and the
-// footnote under the set. The numbers come from lib/membershipPlans.js
-// (planCardModel, foundingSummary); styles live in PlanCards.css under
+// membership block: the card and the footnote under the set. The numbers
+// come from lib/membershipPlans.js (planCardModel); styles live in PlanCards.css under
 // .pc-scope.
 
 import type { CSSProperties } from 'react'
-import { useInView } from '../hooks/useInView'
 import {
-  CUE_MEMBERSHIP_URL, foundingSummary, planSlug, type MembershipPlan, type PlanCardModel,
+  CUE_MEMBERSHIP_URL, planSlug, type MembershipPlan, type PlanCardModel,
 } from '../lib/membershipPlans.js'
 import './PlanCards.css'
 
@@ -94,27 +92,6 @@ function Check() {
     <span className="pc-check" aria-hidden="true">
       <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
     </span>
-  )
-}
-
-/** The founding line, once per view: the note, places left, and a bar of places taken. */
-export function FoundingLine({ note, remaining, cap }: { note: string | null | undefined; remaining: number | null; cap: number }) {
-  const { ref, inView } = useInView<HTMLDivElement>()
-  const f = foundingSummary(note, remaining, cap)
-  if (!f.show) return null
-  return (
-    <div ref={ref} className={`pc-founding${inView ? ' pc-founding-in' : ''}`}>
-      <p>{f.label}{f.count && <>, <strong>{f.count}</strong></>}</p>
-      {f.taken != null && (
-        <div className="pc-founding-bar" role="img" aria-label={`${f.taken} of ${f.cap} founding places taken`}>
-          {Array.from({ length: f.cap }, (_, i) => (
-            <span key={i} className={i < f.taken! ? 'pc-taken' : undefined}>
-              <span style={{ '--i': i } as CSSProperties} />
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
 

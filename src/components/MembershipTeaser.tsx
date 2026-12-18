@@ -1,12 +1,12 @@
 // Short membership section for the DJ Studios page: heading, one-line intro,
-// three perks and a link to /membership on one side; the founding line and
-// the "Best value" plan card (the same card as /membership) on the other.
+// three perks and a link to /membership on one side; the "Best value" plan
+// card (the same card as /membership) on the other.
 // Copy and plans come from the same sources as /membership
 // (useMembershipData); the choices live in lib/membershipTeaser.js.
 
 import { Link } from 'react-router-dom'
 import Headline from './Headline'
-import { FoundingLine, PlanCard, PlanFootnote } from './PlanCards'
+import { PlanCard, PlanFootnote } from './PlanCards'
 import { useFoundingStatus } from '../hooks/useFoundingStatus'
 import { useMembershipData } from '../hooks/useMembershipData'
 import { teaserModel } from '../lib/membershipTeaser.js'
@@ -62,7 +62,6 @@ export default function MembershipTeaser() {
         </div>
 
         <div className="mt-plan">
-          {m.founding.show && <FoundingLine note={m.founding.note} remaining={m.founding.remaining} cap={m.founding.cap} />}
           {plan ? (
             <div className="pc-fade">
               <PlanCard
@@ -75,7 +74,7 @@ export default function MembershipTeaser() {
                 joinHref={m.joinHref}
                 joinLabel={m.planJoinLabel}
               />
-              <PlanFootnote lines={[m.isFounding ? m.foundingTerms : '', m.creditLine]} />
+              <PlanFootnote lines={[m.creditLine]} />
             </div>
           ) : (
             <div className="pc-card" style={{ minHeight: '420px', pointerEvents: 'none' }} aria-busy="true" aria-label="Loading plans" />

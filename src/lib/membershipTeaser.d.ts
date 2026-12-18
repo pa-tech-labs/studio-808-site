@@ -10,13 +10,10 @@ export interface TeaserModel {
   priceLine: string
   creditLine: string
   perks: TeaserPerk[]
-  founding: { show: boolean; note: string; remaining: number | null; cap: number }
   heroKey: string | null
-  isFounding: boolean
   /** False with only the Sanity fallback: the card links to Cue's prices instead. */
   livePrices: boolean
   bestValueLabel: string
-  foundingTerms: string
   planJoinLabel: string
   seeHref: string
   joinHref: string
