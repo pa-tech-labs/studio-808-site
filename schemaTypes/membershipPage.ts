@@ -114,6 +114,26 @@ export default defineType({
       description: 'Two short cards under the intro, e.g. For DJs and For producers. Text only, not buttons.',
       validation: r => r.max(3),
     }),
+    defineField({
+      name: 'roomPhotos',
+      title: 'Room photos',
+      type: 'array',
+      group: 'top',
+      description: 'Up to three photos in a strip under the intro, above the plans, each with a short caption. Leave empty to hide the strip.',
+      of: [
+        defineArrayMember({
+          type: 'object',
+          name: 'roomPhoto',
+          fields: [
+            defineField({ name: 'image', title: 'Image', type: 'image', options: { hotspot: true }, validation: r => r.required() }),
+            defineField({ name: 'alt', title: 'Image description (alt text)', type: 'string', validation: r => r.required() }),
+            defineField({ name: 'caption', title: 'Caption', type: 'string', description: 'e.g. Studio 1: all-in-one decks and turntables', validation: r => r.max(80) }),
+          ],
+          preview: { select: { title: 'caption', subtitle: 'alt', media: 'image' } },
+        }),
+      ],
+      validation: r => r.max(3),
+    }),
 
     { ...membershipCopy, group: 'membership' },
 

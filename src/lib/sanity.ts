@@ -188,7 +188,7 @@ export async function getMembershipPage(): Promise<MembershipPageContent | null>
   return sanityClient.fetch<MembershipPageContent | null>(
     `*[_id == "membershipPage"][0] {
       seoTitle, seoDescription, eyebrow, heading, intro,
-      audiences, dj, socials, studio4Note, tiers
+      audiences, roomPhotos, dj, socials, studio4Note, tiers
     }`,
   )
 }

@@ -10,6 +10,9 @@ export interface FaqItem { _key?: string; q?: string | null; a?: string | null }
 
 export interface PerkCard { _key?: string; title?: string | null; body?: string | null; icon?: string | null }
 
+/** One photo in the room strip under the intro. */
+export interface RoomPhoto { _key?: string; image?: MembershipImage | null; alt?: string | null; caption?: string | null }
+
 export interface JoinCta { heading?: string | null; body?: string | null; buttonLabel?: string | null }
 
 /** The membership's copy (the singleton's `dj` field). */
@@ -42,6 +45,8 @@ export interface MembershipPageContent {
   intro?: string | null
   /** Who the membership is for, in place of the old DJ / producer picker. */
   audiences?: PerkCard[] | null
+  /** Up to three room photos with captions, under the intro and above the plans. */
+  roomPhotos?: RoomPhoto[] | null
   dj?: TrackCopy | null
   socials?: {
     eyebrow?: string | null
