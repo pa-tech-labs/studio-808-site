@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mapCueRooms, mapMemberRates, minBookingHoursOf } from './membershipPlans.js'
 import { includedAddOn, STUDIO_4_ENGINEER_RATE } from '../config/includedAddOns.js'
-import { daysLabel, fillMinHours, memberPlanFor, memberWindowLine, roundPence, windowText, withIncludedRate, withMemberRates, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
+import { daysLabel, fillMinHours, MONTHLY_MEMBER_RATES_LINE, memberPlanFor, memberSavingsLines, memberWindowLine, roundPence, windowText, withIncludedRate, withMemberRates, fromPrice, fromPriceLine, hoursText, minimumText, priceRows, sharedDays } from './roomPricing.js'
 
 // Studio 4 as Cue's tiers endpoint returns it (2026-10-04, after access-hub #548).
 const weekday = d => [
@@ -184,4 +184,20 @@ test('mapMemberRates reads Cue\'s member_rates and drops broken bands', () => {
   ])
   assert.deepEqual(rates, [{ roomId: 's1', bands: [{ day: 1, start: '08:00', end: '14:00', label: 'Super Off-Peak', price: 12.5, memberPrice: 10.625 }] }])
   assert.deepEqual(mapMemberRates(undefined), [])
+})
+
+test('memberSavingsLines builds the savings heading and plan note from Cue\'s plans', () => {
+  const rooms = ['s1', 's2', 's3']
+  const plans = [
+    { key: 'rolling', monthlyPrice: 25, termMonths: null, discountPercent: null, discountRoomIds: [] },
+    { key: '3m', monthlyPrice: 25, termMonths: 3, discountPercent: 10, discountRoomIds: rooms },
+    { key: '6m', monthlyPrice: 22, termMonths: 6, discountPercent: 15, discountRoomIds: rooms },
+  ]
+  assert.deepEqual(memberSavingsLines(plans, 's1'), {
+    heading: 'Members save up to 15%',
+    note: `15% off every booking on the 6 month plan. 10% on 3 months. ${MONTHLY_MEMBER_RATES_LINE}`,
+  })
+  assert.equal(memberSavingsLines(plans.slice(1), 's1').note, '15% off every booking on the 6 month plan. 10% on 3 months.')
+  assert.deepEqual(memberSavingsLines(plans, 's4'), { heading: '', note: '' })
+  assert.deepEqual(memberSavingsLines(null, 's1'), { heading: '', note: '' })
 })

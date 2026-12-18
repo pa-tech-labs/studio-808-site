@@ -128,8 +128,9 @@ export function StickyBook({ rooms }: { rooms: StickyRoom[] }) {
  *
  * `note` is a line under the minimum ("Includes in-house engineer").
  * `members` adds the member rates: "Members from £Y/hr" under the
- * headline, each row's member rate (row.member) beside its public rate, and
- * the plan's discount as a line above the members-only hours.
+ * headline, each row's member rate (row.member) beside its public rate as
+ * "Members from £Z/hr", and the savings heading with its plan note under it
+ * above the members-only hours.
  */
 export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null, members = null, level = 2 }: {
   rows: PriceRow[]
@@ -138,7 +139,7 @@ export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null
   minimum: string
   membersOnly: { when: string; who?: string; href: string } | null
   note?: string | null
-  members?: { from: number; label: string; saveLine: string; href: string } | null
+  members?: { from: number; label: string; saveLine: string; saveNote?: string; href: string } | null
   /** 2 on a room's own page, 3 under a room's h2 on a page of rooms. */
   level?: 2 | 3
 }) {
@@ -166,7 +167,7 @@ export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null
               </span>
               <span className="rp-prices">
                 <span className="rp-price">{formatPounds(r.price)}/hr</span>
-                {r.member != null && <span className="rp-member">Members {formatPounds(r.member)}/hr</span>}
+                {r.member != null && <span className="rp-member">Members from {formatPounds(r.member)}/hr</span>}
               </span>
               <span className="rp-bar" aria-hidden="true"><span style={{ '--share': r.share } as CSSProperties} /></span>
             </Reveal>
@@ -175,7 +176,10 @@ export function RoomPrices({ rows, from, days, minimum, membersOnly, note = null
       )}
       {members?.saveLine && (
         <p className="rp-save">
-          <span>{members.saveLine}</span>
+          <span>
+            {members.saveLine}
+            {members.saveNote && <span className="rp-save-note">{members.saveNote}</span>}
+          </span>
           {!membersOnly && <Link to={members.href}>See membership</Link>}
         </p>
       )}

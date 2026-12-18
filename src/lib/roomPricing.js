@@ -164,6 +164,36 @@ export function withMemberRates(rows, plan, roomId) {
   })
 }
 
+/**
+ * Hand-written, not from Cue: Cue sends the monthly plan no discount and no
+ * member rates, but its checkout charges monthly members member rates on
+ * some peak bands. Update this sentence if the monthly plan changes.
+ */
+export const MONTHLY_MEMBER_RATES_LINE = 'Monthly members get member rates at selected peak times.'
+
+/**
+ * The price card's member-savings lines for a room, from Cue's plans:
+ *   heading  "Members save up to 15%": the highest discount of any plan that
+ *            covers the room
+ *   note     "15% off every booking on the 6 month plan. 10% on 3 months."
+ *            the prepaid plans' discounts, highest first, then the
+ *            hand-written monthly line when there is a monthly plan
+ * Both empty when no plan discounts the room.
+ */
+export function memberSavingsLines(plans, roomId) {
+  const discounted = (plans ?? [])
+    .filter(p => p?.discountPercent > 0 && p.termMonths > 0 && (p.discountRoomIds ?? []).includes(roomId))
+    .sort((a, b) => b.discountPercent - a.discountPercent || b.termMonths - a.termMonths)
+  if (discounted.length === 0) return { heading: '', note: '' }
+  const [top, ...rest] = discounted
+  const parts = [
+    `${top.discountPercent}% off every booking on the ${top.termMonths} month plan.`,
+    ...rest.map(p => `${p.discountPercent}% on ${p.termMonths} month${p.termMonths === 1 ? '' : 's'}.`),
+  ]
+  if ((plans ?? []).some(p => p && !(p.termMonths > 0))) parts.push(MONTHLY_MEMBER_RATES_LINE)
+  return { heading: `Members save up to ${top.discountPercent}%`, note: parts.join(' ') }
+}
+
 /** "2 hours", "1 hour", "1.5 hours". */
 export function hoursText(hours) {
   const n = Math.round(Number(hours) * 100) / 100

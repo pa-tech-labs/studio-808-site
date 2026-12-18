@@ -11,7 +11,7 @@ import { useMembershipData } from '../hooks/useMembershipData'
 import { roomPricingFor } from '../hooks/useRoomPricing'
 import { MEMBERSHIP_TYPE, formatPounds } from '../lib/membershipPlans.js'
 import { MEMBERSHIP_PATH } from '../lib/links'
-import { fromPrice, fromPriceLine, memberPlanFor, memberWindowLine, minimumText, priceRows, sharedDays, withMemberRates } from '../lib/roomPricing.js'
+import { fromPrice, fromPriceLine, memberPlanFor, memberSavingsLines, memberWindowLine, minimumText, priceRows, sharedDays, withMemberRates } from '../lib/roomPricing.js'
 import { getStudios, formatPrice, sanityImageUrl, type SanityStudio } from '../lib/sanity'
 import { roomBookingUrl } from '../lib/roomBookingUrl.js'
 import { splitStudioName, studioKey } from '../lib/studioName.js'
@@ -171,6 +171,7 @@ export default function DjStudios() {
     const plan = roomId && plans?.source === 'cue' ? memberPlanFor(plans.plans, roomId) : null
     const rows = withMemberRates(priceRows(pricing.bands), plan, roomId)
     const memberRates = rows.map(r => r.member).filter((m): m is number => m != null)
+    const savings = plan ? memberSavingsLines(plans?.plans, roomId) : { heading: '', note: '' }
     const minHours = pricing.minBookingHours ?? s.minimumHours
     const from = fromPrice(pricing.bands) ?? s.hourlyRate
     return {
@@ -184,7 +185,8 @@ export default function DjStudios() {
       members: memberRates.length > 0 ? {
         from: Math.min(...memberRates),
         label: 'Members',
-        saveLine: plan?.discountPercent ? `Members save ${plan.discountPercent}% on every booking` : '',
+        saveLine: savings.heading,
+        saveNote: savings.note,
         href: MEMBERSHIP_PATH,
       } : null,
     }
