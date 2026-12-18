@@ -27,8 +27,8 @@ import { useFoundingStatus, type FoundingStatus } from '../hooks/useFoundingStat
 import { ACCENT, BG, BORDER, BORDER_SM, F_BODY, F_HEAD, MUTED, MUTED_LT, SURF, TEXT, sectionLabel } from '../styles'
 import Reveal from '../components/Reveal'
 import { useMembershipData, type MembershipPlans } from '../hooks/useMembershipData'
-import { sanityImageUrl, type SanityImage } from '../lib/sanity'
-import { membershipPageContent, type MembershipImage, type MembershipPageContent, type PerkCard, type TrackCopy } from '../lib/membershipPageContent.js'
+import { sanityImageUrl, urlFor, type SanityImage } from '../lib/sanity'
+import { membershipPageContent, type MembershipImage, type MembershipPageContent, type PerkCard, type RoomPhoto, type TrackCopy } from '../lib/membershipPageContent.js'
 import { teaserPriceLine } from '../lib/membershipTeaser.js'
 import { fillMinHours } from '../lib/roomPricing.js'
 import { STUDIO_4_PATH } from '../config/roomPositioning.js'
@@ -69,6 +69,7 @@ export default function Membership() {
   const audiences = (c.audiences ?? membershipPageContent.audiences ?? []).filter(a => a?.title)
   const studio4Note = c.studio4Note ?? membershipPageContent.studio4Note
   const perks = copy.perks ?? []
+  const roomPhotos = (c.roomPhotos ?? []).filter(p => p?.image?.asset).slice(0, 3)
 
   return (
     <>
@@ -106,6 +107,9 @@ export default function Membership() {
               </div>
             </div>
           </section>
+
+          {/* The rooms: a strip of photos under the intro, above the plans */}
+          {roomPhotos.length > 0 && <RoomStrip photos={roomPhotos} />}
 
           {/* Intro + perk cards */}
           <section className="mp-section" style={{ borderBottom: `1px solid ${BORDER}` }}>
@@ -261,6 +265,49 @@ function Audiences({ items }: { items: PerkCard[] }) {
       ))}
     </ul>
   )
+}
+
+// Room strip photos: 4:3, cropped to each photo's hotspot, in the browser's
+// best format. Three across from 640px (a third of the 1040px column at
+// most), a swipeable row of 80% wide cards below that.
+const ROOM_WIDTHS = [400, 600, 800, 1200]
+const ROOM_SIZES = '(min-width: 1088px) 336px, (min-width: 640px) calc((100vw - 80px) / 3), 80vw'
+const roomSrc = (image: MembershipImage, width: number) =>
+  urlFor(image).width(width).height(Math.round(width * 3 / 4)).fit('crop').auto('format').url()
+
+/** Up to three room photos, each with its caption underneath. Hidden when none are set. */
+function RoomStrip({ photos }: { photos: RoomPhoto[] }) {
+  return (
+    <section className="mp-rooms-section" aria-label="The rooms" style={{ borderBottom: `1px solid ${BORDER}` }}>
+      <Reveal as="ul" className="mp-rooms" style={{ maxWidth: '1040px', margin: '0 auto' }}>
+        {photos.map((p, i) => (
+          <li key={p._key ?? i} className="mp-room">
+            <figure style={{ margin: 0 }}>
+              <img
+                src={roomSrc(p.image!, 800)}
+                srcSet={ROOM_WIDTHS.map(w => `${roomSrc(p.image!, w)} ${w}w`).join(', ')}
+                sizes={ROOM_SIZES}
+                width={800}
+                height={600}
+                alt={p.alt || ''}
+                loading="lazy"
+                decoding="async"
+                className="mp-media mp-room-img"
+              />
+              {p.caption && <figcaption className="mp-room-cap"><RoomCaption text={p.caption} /></figcaption>}
+            </figure>
+          </li>
+        ))}
+      </Reveal>
+    </section>
+  )
+}
+
+/** "Studio 1: decks and turntables" sets the room name in bold; any other caption reads as written. */
+function RoomCaption({ text }: { text: string }) {
+  const m = text.match(/^([^:]{1,24}:)\s*(.*)$/)
+  if (!m) return <>{text}</>
+  return <><strong>{m[1]}</strong> {m[2]}</>
 }
 
 function Studio4Note({ note }: { note: NonNullable<MembershipPageContent['studio4Note']> }) {
@@ -483,6 +530,15 @@ const CSS = `
   }
   .mp-btn:focus-visible::before { transform: scaleX(1); }
 
+  /* Room strip: a swipeable row on phones, three across from 640px */
+  .mp-rooms-section { padding: 40px 0; }
+  .mp-rooms { list-style: none; margin: 0; padding: 0 16px; display: grid; grid-auto-flow: column; grid-auto-columns: 80%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mp-rooms::-webkit-scrollbar { display: none; }
+  .mp-room { scroll-snap-align: start; min-width: 0; }
+  .mp-room-img { aspect-ratio: 4 / 3; height: auto; }
+  .mp-room-cap { margin-top: 12px; font-family: ${F_BODY}; font-size: 14px; line-height: 1.5; color: ${MUTED}; }
+  .mp-room-cap strong { color: ${TEXT}; font-weight: 700; }
+
   /* Studio 4: a side note, photo beside the text */
   .mp-s4 { display: grid; grid-template-columns: 1fr; overflow: hidden; }
   .mp-s4-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
@@ -491,6 +547,8 @@ const CSS = `
   @media (min-width: 640px) {
     .mp-hero { padding: 152px 24px 64px; }
     .mp-section { padding: 80px 24px; }
+    .mp-rooms-section { padding: 56px 24px; }
+    .mp-rooms { padding: 0; grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); grid-auto-columns: auto; gap: 16px; overflow: visible; }
     .mp-cta { padding: 100px 24px; }
     .mp-grid2 { grid-template-columns: 1fr 1fr; }
     .mp-aud { grid-template-columns: 1fr 1fr; }
