@@ -121,11 +121,6 @@ export declare function planSlug(plan: MembershipPlan | null | undefined): strin
 export declare function planSlugs(plans: MembershipPlan[] | null | undefined): Map<string, string>
 export declare function heroPlanKey(plans: MembershipPlan[] | null | undefined, founding?: Partial<FoundingInfo> | null): string | null
 export declare function meterMonths(plans: MembershipPlan[] | null | undefined): number
-export declare function foundingSummary(
-  note: string | null | undefined,
-  remaining: number | null,
-  cap: number,
-): { show: boolean; label: string; count: string; taken: number | null; cap: number }
 export declare function roomsPhrase(names: string[] | null | undefined): string
 export declare function rollingCounterpart(plan: MembershipPlan | null | undefined, plans: MembershipPlan[] | null | undefined): MembershipPlan | null
 export declare function planCardModel(

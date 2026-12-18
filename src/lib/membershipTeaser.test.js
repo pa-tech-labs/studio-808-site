@@ -34,7 +34,6 @@ test('the teaser takes the membership copy, perks, plans and join link', () => {
   assert.equal(m.joinHref, 'https://book.studio-808.com/membership?type=dj')
   assert.equal(m.seeHref, '/membership')
   assert.equal(m.joinLabel, 'Join the membership')
-  assert.deepEqual(m.founding, { show: true, note: 'Founding price, locked for life', remaining: 8, cap: 15 })
   assert.equal(m.heroKey, 'rolling', '£20 founding beats £22 a month')
 })
 
@@ -60,19 +59,15 @@ test('missing copy falls back to the bundled copy', () => {
   }
 })
 
-test('with Cue down, the teaser shows no live prices and nothing founding', () => {
+test('with Cue down, the teaser shows no live prices', () => {
   const m = teaserModel({ content: null, plans: SANITY_PLANS, founding: LIVE, source: 'sanity' })
   assert.equal(m.priceLine, '')
-  assert.equal(m.founding.show, false)
-  assert.equal(m.isFounding, false)
   assert.equal(m.livePrices, false)
 })
 
-test('with every founding offer closed in Cue, the teaser drops everything founding', () => {
+test('with every founding offer closed in Cue, the teaser shows standard prices', () => {
   const closed = parseFoundingStatus({ cap: 15, remaining: 8, plans: [{ id: 'rolling', founding_offer_open: false }] })
   const m = teaserModel({ content: null, plans: CLOSED_PLANS, founding: closed })
-  assert.equal(m.founding.show, false)
-  assert.equal(m.isFounding, false)
   assert.equal(m.priceLine, 'From £22/mo')
   assert.equal(m.heroKey, 't6')
 })
@@ -83,9 +78,8 @@ test('the price line is empty while plans load, and the rest still renders', () 
   assert.ok(m.heading && m.perks.length === 3)
 })
 
-test('once founding places are gone, the founding line and founding price go', () => {
+test('once founding places are gone, the founding price goes', () => {
   const m = teaserModel({ content: null, plans: CUE_PLANS, founding: FULL })
-  assert.equal(m.founding.show, false)
   assert.equal(m.priceLine, 'From £22/mo')
 })
 
@@ -120,4 +114,13 @@ test('the teaser copy makes none of the retired claims', () => {
 test('the teaser labels fall back to the bundled copy', () => {
   const content = { ...membershipPageContent, dj: { ...membershipPageContent.dj, bestValueLabel: '' } }
   assert.equal(teaserModel({ content, plans: CUE_PLANS, founding: LIVE }).bestValueLabel, 'Best value')
+})
+
+test('founding copy from Sanity is ignored, and the bundled copy has none', () => {
+  const content = { ...membershipPageContent, dj: { ...membershipPageContent.dj, foundingPriceNote: 'Founding price, locked for life', foundingTerms: 'Founding memberships: 3-month initial term.' } }
+  const text = JSON.stringify(teaserModel({ content, plans: CLOSED_PLANS, founding: LIVE }))
+  assert.ok(!/locked for life|Founding memberships/.test(text))
+  const bundled = JSON.stringify(membershipPageContent)
+  for (const gone of ['ounding', 'YouTube', 'free session']) assert.ok(!bundled.includes(gone), gone)
+  assert.ok(membershipPageContent.dj.perks.some(p => p.title === 'Priority WhatsApp support'))
 })

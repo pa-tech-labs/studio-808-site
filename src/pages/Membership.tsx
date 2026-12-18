@@ -22,7 +22,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import SEO from '../components/SEO'
 import Headline from '../components/Headline'
-import { FoundingLine, PlanCard, PlanFootnote } from '../components/PlanCards'
+import { PlanCard, PlanFootnote } from '../components/PlanCards'
 import { useFoundingStatus, type FoundingStatus } from '../hooks/useFoundingStatus'
 import { ACCENT, BG, BORDER, BORDER_SM, F_BODY, F_HEAD, MUTED, MUTED_LT, SURF, TEXT, sectionLabel } from '../styles'
 import Reveal from '../components/Reveal'
@@ -32,7 +32,7 @@ import { membershipPageContent, type MembershipImage, type MembershipPageContent
 import { teaserPriceLine } from '../lib/membershipTeaser.js'
 import { fillMinHours } from '../lib/roomPricing.js'
 import { STUDIO_4_PATH } from '../config/roomPositioning.js'
-import { formatPounds, heroPlanKey, isPrepaid, joinUrl, meterMonths, planCardModel, planSlugs, showsFounding, sortPlans, type MembershipPlan } from '../lib/membershipPlans.js'
+import { formatPounds, heroPlanKey, isPrepaid, joinUrl, meterMonths, planCardModel, planSlugs, sortPlans, type MembershipPlan } from '../lib/membershipPlans.js'
 
 const HERO_IMAGE = '/images/studios/studio3-prodj-2.jpg'
 const FALLBACK_IMAGES = {
@@ -360,15 +360,13 @@ function PlanList({ plans, copy, founding }: {
   const live = plans.source === 'cue'
   const f: FoundingStatus | null = live ? founding : null
   const heroKey = heroPlanKey(list, f)
-  const isFounding = live && showsFounding(list, f)
   const months = meterMonths(list)
   const slugs = planSlugs(list)
 
   // Rolling first, then prepaid terms by length, each card carrying its own
-  // terms line, so the footnote holds only the founding terms and the credit line.
+  // terms line, so the footnote holds only the credit line.
   return (
     <div className="pc-scope pc-fade">
-      <FoundingLine note={isFounding ? copy.foundingPriceNote : null} remaining={founding.remaining} cap={founding.cap} />
       <div className="pc-set" data-count={list.length}>
         {list.map((p, i) => (
           <Reveal key={p.key} index={i}>
@@ -386,7 +384,7 @@ function PlanList({ plans, copy, founding }: {
           </Reveal>
         ))}
       </div>
-      <PlanFootnote lines={[isFounding ? copy.foundingTerms : '', copy.creditLine]} />
+      <PlanFootnote lines={[copy.creditLine]} />
     </div>
   )
 }

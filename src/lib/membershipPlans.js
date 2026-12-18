@@ -408,19 +408,6 @@ export function meterMonths(plans) {
   return Math.max(1, ...(plans ?? []).map(p => (isPrepaid(p) ? p.termMonths ?? 1 : Math.max(1, p.commitmentMonths))))
 }
 
-/**
- * The one founding line above the plans. Hidden once the pool is known
- * to be full. `remaining` null (count unknown) keeps the note and drops the
- * count and the bar, never a made-up number.
- */
-export function foundingSummary(note, remaining, cap) {
-  const label = String(note ?? '').trim()
-  if (remaining === 0 || !label) return { show: false, label: '', count: '', taken: null, cap }
-  if (remaining == null || !(cap > 0)) return { show: true, label, count: '', taken: null, cap }
-  const left = Math.min(remaining, cap)
-  return { show: true, label, count: `${left} of ${cap} places left`, taken: cap - left, cap }
-}
-
 // ── Plan card model: rolling and prepaid term ──────────────────────────────────
 
 /** "Studio 1", "Studios 1, 2 and 3", "Studio 4 and The Loft": room names as one phrase. */

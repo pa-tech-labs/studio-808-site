@@ -41,21 +41,20 @@ export const membershipPageContent = {
     perksLabel: 'Member perks',
     perks: [
       card('events', 'Play at 808 events', 'Member-only slots to play our nights, to a real crowd.', 'mic'),
-      card('featured', 'Get featured', 'Get the chance to be featured on our socials and YouTube channel, with your social posts reshared and collaborated on by the Studio 808 accounts.', 'megaphone'),
+      card('featured', 'Get featured', 'Get the chance to be featured on our socials, with your social posts reshared and collaborated on by the Studio 808 accounts.', 'megaphone'),
       card('discounts', 'Member-only discounts', 'Exclusive promos and discounts that non-members never get, on top of your member rates.', 'tag'),
       card('studio-2', 'Make beats in Studio 2', 'Member rates in Studio 2 for beats, sketches and ideas. Bring your laptop and plug in.', 'sliders'),
+      card('whatsapp', 'Priority WhatsApp support', 'Message the studio on WhatsApp and members get answered first.', 'megaphone'),
     ],
     planLabel: 'Membership',
     planIntro: '',
-    foundingPriceNote: 'Founding price, locked for life',
     bestValueLabel: 'Best value',
     creditLine: 'Booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours.',
-    foundingTerms: 'Founding memberships: 3-month initial term, then monthly rolling. Standard memberships: monthly rolling, cancel anytime.',
     joinLabel: 'Join Now',
     faqLabel: 'FAQ',
     faqHeading: 'Common *questions.*',
     faq: [
-      faq('each-month', 'What do I get each month?', 'Booking credit to spend at member rates (each plan shows how much), member rates in Studios 1, 2 and 3, members-only late-night hours, the chance to be featured on our socials and YouTube, and invites to member events.'),
+      faq('each-month', 'What do I get each month?', 'Booking credit to spend at member rates (each plan shows how much), member rates in Studios 1, 2 and 3, members-only late-night hours, the chance to be featured on our socials, and invites to member events.'),
       faq('who', 'Is it for DJs or producers?', 'Both. It is one membership: DJs book Studios 1 and 3, producers book Studio 2 for beats, sketches and ideas, and every member can book all three at member rates.'),
       faq('arrive', 'When does my credit arrive?', 'As soon as you join, then every month after that: the full amount each time, whatever day of the month you joined. Term plans are paid once, and the credit still arrives monthly. It shows up in your dashboard within a minute or two.'),
       faq('rollover', 'Does unused credit roll over?', 'On the monthly plan, no: whatever is left when your next payment renews your credit is gone. On the term plans, unused credit rolls over until your term ends.'),
@@ -72,7 +71,7 @@ export const membershipPageContent = {
   socials: {
     eyebrow: 'Get seen',
     heading: 'Your set, *on our socials*',
-    body: 'Members get featured across the Studio 808 socials and YouTube, with your own posts reshared and collaborated on.',
+    body: 'Members get featured across the Studio 808 socials, with your own posts reshared and collaborated on.',
     imageAlt: 'A DJ on the decks at Studio 808',
   },
 
@@ -91,7 +90,7 @@ export const membershipPageContent = {
     tier('member-monthly', {
       cueTierId: 'e782a93d-8bee-45ed-a8d5-5769e3a73783',
       name: '808 Member', monthlyPrice: 25, monthlyCredit: 25, commitmentMonths: 0,
-      included: ['Member rates in Studios 1, 2 and 3', 'Members-only late-night hours'],
+      included: ['Member rates at selected peak times in Studios 1, 2 and 3', 'Members-only late-night hours'],
     }),
     tier('member-3-months', {
       cueTierId: '512521f1-a67d-4cba-81a0-0c1a2e58fda0',

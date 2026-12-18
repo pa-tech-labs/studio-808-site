@@ -2,7 +2,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { foundingSummary, heroPlanKey, mapCueTiers, meterMonths, parseFoundingStatus, planSlug, planSlugs } from './membershipPlans.js'
+import { heroPlanKey, mapCueTiers, meterMonths, parseFoundingStatus, planSlug, planSlugs } from './membershipPlans.js'
 
 // Cue's live tiers (2026-12-05), trimmed to the fields the cards read, plus
 // a retired producer plan and an invite-only tier that must never show.
@@ -60,14 +60,3 @@ test('mapCueTiers reads monthly_credit_pence as pounds', () => {
   assert.equal(mapCueTiers({ tiers: [{ ...TIERS[0], monthly_credit_pence: null }] })[0].monthlyCredit, null)
 })
 
-test('foundingSummary: one line with a count and places taken, never a made-up count', () => {
-  assert.deepEqual(foundingSummary('Founding price, locked for life', 2, 3), {
-    show: true, label: 'Founding price, locked for life', count: '2 of 3 places left', taken: 1, cap: 3,
-  })
-  const unknown = foundingSummary('Founding price, locked for life', null, 3)
-  assert.equal(unknown.show, true)
-  assert.equal(unknown.count, '')
-  assert.equal(unknown.taken, null)
-  assert.equal(foundingSummary('Founding price, locked for life', 0, 3).show, false, 'gone once full')
-  assert.equal(foundingSummary('', 2, 3).show, false, 'no copy, no line')
-})

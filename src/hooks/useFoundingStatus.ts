@@ -1,9 +1,8 @@
 // Live founding places and per-plan founding prices (keyed by Cue tier id,
 // never by plan name) from Cue's founding-status endpoint on its API host
-// (CORS-permitted for this origin). If the fetch fails the count stays
-// unknown (null): the founding line keeps its note and drops the count,
-// never showing a stale or made-up number (lib/membershipPlans.js,
-// foundingSummary). Everything founding disappears at 0 remaining.
+// (CORS-permitted for this origin). Plan cards use it for a founding price
+// while Cue says a plan's offer is open; the site shows no founding line or
+// terms. Everything founding disappears at 0 remaining.
 
 import { useEffect, useState } from 'react'
 import { devCueFetch } from '../lib/cueFixtures.js'

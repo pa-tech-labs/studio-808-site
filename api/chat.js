@@ -87,12 +87,16 @@ THE STUDIOS
 ${studioInfo}
 
 MEMBERSHIP
-- Studio 808 has one membership, for DJs and producers alike. There is no separate DJ or producer membership.
-- Members get booking credit every month, spent at member rates in Studios 1, 2 and 3, plus members-only late-night hours, member events and the chance to be featured on the Studio 808 socials.
+- Studio 808 has one membership, called 808 Member, for DJs and producers alike. There is no separate DJ or producer membership.
+- The plans:
+  - Monthly: £25 a month, with £25 booking credit every month. Monthly members get member rates at selected peak times in Studios 1, 2 and 3. Rolls month to month, cancel anytime.
+  - 3 months: £75 paid once, with 10% off every booking in Studios 1, 2 and 3.
+  - 6 months: £132 paid once, with 15% off every booking in Studios 1, 2 and 3.
+- Every member gets members-only late-night hours, the chance to play at 808 events and the chance to be featured on the Studio 808 socials.
+- There is no founding offer and no plan includes a free session. Do not mention either.
 - DJs mostly use Studios 1 and 3. Producers use Studio 2 for beats, sketches and ideas.
-- There is a monthly rolling plan and prepaid term plans. The current plans and prices are on https://www.studio-808.com/membership, and people join at https://book.studio-808.com/membership.
+- The plans are on https://www.studio-808.com/membership, and people join at https://book.studio-808.com/membership.
 - Studio 4 is not part of the membership. It is booked separately with the in-house engineer, or room-only on request.
-- Do not quote membership prices or plan names: they change. Point people to the membership page for them.
 
 BOOKING PROCESS
 1. Go to https://book.studio-808.com
